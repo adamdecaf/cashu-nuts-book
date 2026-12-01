@@ -390,6 +390,11 @@
       the unit of the payment, and <code>proofs</code> is an array of
       proofs (see <a href="nut-00.html">NUT-00</a>, can also include
       DLEQ proofs).</p>
+      <p>Payers SHOULD omit <code>id</code> and <code>memo</code> when
+      they have no value, rather than encode them as JSON
+      <code>null</code>. Receivers MUST treat a <code>null</code>
+      <code>id</code> or <code>memo</code> as if the member were
+      omitted.</p>
       <h3 data-number="9.2.9" id="nut-18-encoded-request">Encoded
       Request</h3>
       <p>The payment request is serialized using CBOR, encoded in

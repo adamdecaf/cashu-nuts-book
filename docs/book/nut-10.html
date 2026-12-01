@@ -282,6 +282,10 @@ kind &lt;str&gt;,
       <code>"pubkeys"</code> and ONE tag value.<br />
       <code>["pubkeys", "021...", "022..."]</code> - a tag with the key,
       <code>"pubkeys"</code> and TWO tag values.</p>
+      <p>These examples only show the tag format. The NUT that defines a
+      tag can still restrict it: for example, <a
+      href="nut-11.html">NUT-11</a> treats a key-only
+      <code>pubkeys</code> tag as malformed.</p>
       <p><strong>Examples of invalid tags:</strong></p>
       <p><code>[]</code> - a tag array must contain at least
       <strong>ONE</strong> or more strings<br />

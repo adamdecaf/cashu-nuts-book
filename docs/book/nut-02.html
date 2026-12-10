@@ -307,46 +307,74 @@
       indexed by the keyset ID individually.</p>
       <h4 data-number="4.3.1.4"
       id="nut-02-deriving-the-keyset-id">Deriving the keyset ID</h4>
-      <h5 data-number="4.3.1.4.1" id="nut-02-keyset-id-v2">Keyset ID
-      V2</h5>
-      <p>Keyset IDs are 33 byte hex strings with a version byte (two
-      hexadecimal characters). The currently used version byte is
-      <code>01</code>.</p>
-      <p>Keyset IDs are derived from public data. To derive the keyset
-      ID of a keyset, execute the following steps:</p>
-      <pre><code>1 - sort public keys by their amount in ascending numerical order
-2 - concatenate each amount and its corresponding lowercase public key hex string (as &quot;amount:publickey_hex&quot;) to a single byte array, separating each pair with a comma (&quot;,&quot;)
-3 - add the lowercase UTF8-encoded unit string prefixed with &quot;|unit:&quot; to the byte array (e.g. &quot;|unit:sat&quot;)
-4 - If input_fee_ppk is specified and non-zero, add the UTF8-encoded string prefixed with &quot;|input_fee_ppk:&quot; (e.g. &quot;|input_fee_ppk:100&quot;). If input_fee_ppk is omitted, null, or 0, it MUST be omitted from the preimage.
-5 - If a final expiration is specified, add the UTF8-encoded string prefixed with &quot;|final_expiry:&quot; (e.g. &quot;|final_expiry:1896187313&quot;)
-6 - HASH_SHA256 the concatenated byte array
-7 - prefix it with a keyset ID version byte &quot;01&quot;</code></pre>
+      <p>Three keyset ID versions are defined: V3 (version byte
+      <code>02</code>, current), V2 (<code>01</code>) and V1
+      (<code>00</code>), both deprecated and specified in <a
+      href="nut-02.html">legacy NUT-02</a>.</p>
+      <h5 data-number="4.3.1.4.1" id="nut-02-keyset-id-v3">Keyset ID
+      V3</h5>
+      <p>V3 keyset IDs are 33 byte hex strings with version byte
+      <code>02</code>. V3 identifies keysets that use the BLS12-381
+      blinding protocol defined in <a
+      href="nut-00.html#nut-00-pairing-based-bls-blind-signatures">Pairing-based
+      BLS blind signatures</a>.</p>
+      <p>A <strong>v3 keyset</strong> is one with version byte
+      <code>02</code>; <strong>pre-v3 keysets</strong> have version byte
+      <code>00</code> or <code>01</code>. A keyset with any other
+      version byte <strong>MUST NOT</strong> be used.</p>
+      <p>For keysets with version byte <code>02</code>, the
+      <code>unit</code> string <strong>MUST</strong> match
+      <code>[a-z0-9_-]+</code>.</p>
+      <p>Keyset IDs are derived from public data. The preimage is built
+      over raw bytes:</p>
+      <pre><code>keys = for each key of the keyset, in ascending numerical order of amount:
+         len32(amount) || amount
+         || len32(pubkey) || pubkey
+
+preimage = len32(keys) || keys
+           || len32(unit) || unit
+           || len32(fee)  || fee</code></pre>
+      <p>The keyset ID is the hex-encoded SHA256 hash of the preimage,
+      prefixed with the keyset ID version byte <code>02</code>.</p>
+      <p>Where:</p>
+      <ul>
+      <li><code>||</code> denotes byte concatenation and
+      <code>len32(x)</code> is the 32-bit (4-byte) big-endian length of
+      the byte array <code>x</code> in bytes.</li>
+      <li><code>amount</code> and <code>fee</code> are canonical minimal
+      big-endian bytes (e.g. <code>0</code> -&gt; empty byte array,
+      <code>1</code> -&gt; <code>0x01</code>, <code>256</code> -&gt;
+      <code>0x0100</code>).</li>
+      <li><code>pubkey</code> is the compressed BLS12-381 G2 public key
+      as raw bytes (96 bytes).</li>
+      <li><code>unit</code> is the UTF-8 encoded unit string, matching
+      <code>[a-z0-9_-]+</code>.</li>
+      <li><code>fee</code> is the keyset’s <code>input_fee_ppk</code>;
+      when <code>input_fee_ppk</code> is omitted, null, or
+      <code>0</code>, <code>fee</code> is the empty byte array. The
+      length prefix is always present, so an empty <code>fee</code>
+      contributes <code>len32(fee) || fee</code> =
+      <code>00 00 00 00</code>.</li>
+      </ul>
       <p>An example implementation in Python:</p>
-      <pre class="python"><code>def derive_keyset_id_v2(keys: Dict[int, PublicKey], unit: str, input_fee_ppk: Optional[int], final_expiry: Optional[int]) -&gt; str:
+      <pre class="python"><code>def derive_keyset_id_v3(keys: Dict[int, G2PublicKey], unit: str, input_fee_ppk: Optional[int]) -&gt; str:
+    def minimal_be(n: int) -&gt; bytes:
+        return n.to_bytes((n.bit_length() + 7) // 8, &quot;big&quot;)
+
+    def framed(b: bytes) -&gt; bytes:
+        return len(b).to_bytes(4, &quot;big&quot;) + b
+
     sorted_keys = dict(sorted(keys.items()))
-    keyset_id_bytes = b&quot;,&quot;.join(
-        [f&quot;{k}:{v.serialize()}&quot;.encode(&quot;utf-8&quot;) for k, v in sorted_keys.items()]
+    # v.serialize() returns the compressed G2 bytes (96 bytes).
+    keys_bytes = b&quot;&quot;.join(
+        [framed(minimal_be(k)) + framed(v.serialize()) for k, v in sorted_keys.items()]
     )
-    keyset_id_bytes += f&quot;|unit:{unit}&quot;.encode(&quot;utf-8&quot;)
-    if input_fee_ppk is not None and input_fee_ppk != 0:
-        keyset_id_bytes += f&quot;|input_fee_ppk:{input_fee_ppk}&quot;.encode(&quot;utf-8&quot;)
-    if final_expiry is not None and final_expiry != 0:
-        keyset_id_bytes += f&quot;|final_expiry:{final_expiry}&quot;.encode(&quot;utf-8&quot;)
-    return &quot;01&quot; + hashlib.sha256(keyset_id_bytes).hexdigest()</code></pre>
-      <h6 data-number="4.3.1.4.1.1" id="nut-02-v1-keysets-deprecated">V1
-      Keysets (deprecated)</h6>
-      <p>V1 keysets are 8 bytes long, including a version byte prefix
-      <code>00</code>.</p>
-      <pre><code>1 - sort public keys by their amount in ascending order
-2 - concatenate all public keys to one byte array
-3 - HASH_SHA256 the concatenated public keys
-4 - take the first 14 characters of the hex-encoded hash
-5 - prefix it with a keyset ID version byte</code></pre>
-      <p>An example implementation in Python:</p>
-      <pre class="python"><code>def derive_keyset_id_v1(keys: Dict[int, PublicKey]) -&gt; str:
-    sorted_keys = dict(sorted(keys.items()))
-    pubkeys_concat = b&quot;&quot;.join([p.serialize() for p in sorted_keys.values()])
-    return &quot;00&quot; + hashlib.sha256(pubkeys_concat).hexdigest()[:14]</code></pre>
+    preimage = (
+        framed(keys_bytes)
+        + framed(unit.encode(&quot;utf-8&quot;))
+        + framed(minimal_be(input_fee_ppk or 0))
+    )
+    return &quot;02&quot; + hashlib.sha256(preimage).hexdigest()</code></pre>
       <blockquote>
       <p>[!CAUTION] Wallet implementations should reject any attempt at
       importing new keysets whose IDs collide with any of the previously
@@ -399,16 +427,16 @@
       <pre class="json"><code>{
   &quot;keysets&quot;: [
     {
-      &quot;id&quot;: &quot;015ba18a8adcd02e715a58358eb618da4a4b3791151a4bee5e968bb88406ccf76a&quot;,
-      &quot;unit&quot;: &quot;sat&quot;,
-      &quot;active&quot;: true,
-      &quot;input_fee_ppk&quot;: 100,
-      &quot;final_expiry&quot;: 2059210353
-    },
-    {
-      &quot;id&quot;: &quot;012fbb01a4e200c76df911eeba3b8fe1831202914b24664f4bccbd25852a6708f8&quot;,
+      &quot;id&quot;: &quot;027f0dcd008156363a8418b88f38ddd5155a38c46a3f27c15c7eb40ec5f04cb4b3&quot;,
       &quot;unit&quot;: &quot;sat&quot;,
       &quot;active&quot;: false,
+      &quot;input_fee_ppk&quot;: 100,
+      &quot;final_expiry&quot;: 2000000000
+    },
+    {
+      &quot;id&quot;: &quot;022546ab0a2dee9f79510f4e20a4e3d9e894a97361047c594902573a7e64f9d701&quot;,
+      &quot;unit&quot;: &quot;sat&quot;,
+      &quot;active&quot;: true,
       &quot;input_fee_ppk&quot;: 0,
       &quot;final_expiry&quot;: null
     }
@@ -423,26 +451,27 @@
       <h4 data-number="4.3.3.1" id="nut-02-example">Example</h4>
       <p>Request of <code>Alice</code>:</p>
       <p>We request the keys for the keyset
-      <code>015ba18a8adcd02e715a58358eb618da4a4b3791151a4bee5e968bb88406ccf76a</code>.</p>
-      <pre class="http"><code>GET https://mint.host:3338/v1/keys/015ba18a8adcd02e715a58358eb618da4a4b3791151a4bee5e968bb88406ccf76a</code></pre>
+      <code>027f0dcd008156363a8418b88f38ddd5155a38c46a3f27c15c7eb40ec5f04cb4b3</code>.</p>
+      <pre class="http"><code>GET https://mint.host:3338/v1/keys/027f0dcd008156363a8418b88f38ddd5155a38c46a3f27c15c7eb40ec5f04cb4b3</code></pre>
       <p>With curl:</p>
-      <pre class="bash"><code>curl -X GET https://mint.host:3338/v1/keys/015ba18a8adcd02e715a58358eb618da4a4b3791151a4bee5e968bb88406ccf76a</code></pre>
+      <pre class="bash"><code>curl -X GET https://mint.host:3338/v1/keys/027f0dcd008156363a8418b88f38ddd5155a38c46a3f27c15c7eb40ec5f04cb4b3</code></pre>
       <p>Response of <code>Bob</code> (same as <a
       href="nut-01.html">NUT-01</a>):</p>
       <pre class="json"><code>{
-  &quot;keysets&quot;: [{
-    &quot;id&quot;: &quot;009a1f293253e41e&quot;,
-    &quot;unit&quot;: &quot;sat&quot;,
-    &quot;active&quot;: true,
-    &quot;input_fee_ppk&quot;: 100,
-    &quot;keys&quot;: {
-        &quot;1&quot;: &quot;02194603ffa36356f4a56b7df9371fc3192472351453ec7398b8da8117e7c3e104&quot;,
-        &quot;2&quot;: &quot;03b0f36d6d47ce14df8a7be9137712c42bcdd960b19dd02f1d4a9703b1f31d7513&quot;,
-        &quot;4&quot;: &quot;0366be6e026e42852498efb82014ca91e89da2e7a5bd3761bdad699fa2aec9fe09&quot;,
-        &quot;8&quot;: &quot;0253de5237f189606f29d8a690ea719f74d65f617bb1cb6fbea34f2bc4f930016d&quot;,
-        ...
-    },
-  }, ...
+  &quot;keysets&quot;: [
+    {
+      &quot;id&quot;: &quot;027f0dcd008156363a8418b88f38ddd5155a38c46a3f27c15c7eb40ec5f04cb4b3&quot;,
+      &quot;unit&quot;: &quot;sat&quot;,
+      &quot;active&quot;: false,
+      &quot;input_fee_ppk&quot;: 100,
+      &quot;final_expiry&quot;: 2000000000,
+      &quot;keys&quot;: {
+        &quot;1&quot;: &quot;8d0273f6bf31ed37c3b8d68083ec3d8e20b5f2cc170fa24b9b5be35b34ed013f9a921f1cad1644d4bdb14674247234c8049cd1dbb2d2c3581e54c088135fef36505a6823d61b859437bfc79b617030dc8b40e32bad1fa85b9c0f368af6d38d3c&quot;,
+        &quot;2&quot;: &quot;8bf78a97086750eb166986ed8e428ca1d23ae3bbf8b2ee67451d7dd84445311e8bc8ab558b0bc008199f577195fc39b7152110e866f1a6e8c5348f6e005dbd93de671b7d0fbfa04d6614bcdd27a3cb2a70f0deacb3608ba95226268481a0be7c&quot;,
+        &quot;4&quot;: &quot;8c60dae92451206390e30b5daa7151d63624dee496753c87dd54eadc92dc9602081fae02a1a53bac97e984a571923a5d0a29e38da2d42fd4712052800c7c8dd6e94fd9f506e946068aaac799d60b94c2d7515769ffdd32ea95d3910330ec47de&quot;,
+        &quot;8&quot;: &quot;a55dafcdf339360f74e3fd32296d062d5e36db3c2570e13a889b38502c0ff71864b19e324bc9c661c29b07c9cc378b5919c1656979648d7c3ef4bd6501fcc96490a34e47fe25afc8b14d60f1c3772138acaf8a0a5e4f940f57206eba74fdc973&quot;
+      }
+    }
   ]
 }</code></pre>
       <h3 data-number="4.3.4"

@@ -188,7 +188,7 @@
       </nav>
       <h2 data-number="8.1" id="nut-23">NUT-23: BOLT11</h2>
       <p><code>optional</code></p>
-      <p><code>depends on: NUT-04, NUT-05</code></p>
+      <p><code>depends on: NUT-04, NUT-05, NUT-20</code></p>
       <hr />
       <p>This document describes minting and melting ecash with the
       <code>bolt11</code> payment method, which uses Lightning Network
@@ -203,7 +203,8 @@
       <pre class="json"><code>{
   &quot;amount&quot;: &lt;int&gt;,
   &quot;unit&quot;: &lt;str_enum[UNIT]&gt;,
-  &quot;description&quot;: &lt;str&gt; // Optional
+  &quot;description&quot;: &lt;str&gt;, // Optional
+  &quot;pubkey&quot;: &lt;str&gt;
 }</code></pre>
       <p>The mint responds with a
       <code>PostMintQuoteBolt11Response</code>:</p>
@@ -217,11 +218,13 @@
   &quot;amount_issued&quot;: &lt;int&gt;,
   &quot;updated_at&quot;: &lt;int&gt;,
   &quot;state&quot;: &lt;str_enum[STATE]&gt;, // Deprecated, optional
-  &quot;expiry&quot;: &lt;int|null&gt;
+  &quot;expiry&quot;: &lt;int|null&gt;,
+  &quot;pubkey&quot;: &lt;str&gt;
 }</code></pre>
       <p><code>amount_paid</code>, <code>amount_issued</code>, and
       <code>updated_at</code> are defined in <a
-      href="nut-04.html">NUT-04</a>.</p>
+      href="nut-04.html">NUT-04</a>. <code>pubkey</code> is the quote
+      lock key (<a href="nut-20.html">NUT-20</a>).</p>
       <p><code>state</code> is a deprecated enum string field with
       possible values <code>"UNPAID"</code>, <code>"PAID"</code>,
       <code>"ISSUED"</code>:</p>
@@ -241,51 +244,46 @@
       expiry).</p>
       <h4 data-number="8.1.1.1" id="nut-23-example">Example</h4>
       <p>Request with curl:</p>
-      <pre class="bash"><code>curl -X POST http://localhost:3338/v1/mint/quote/bolt11 -d &#39;{&quot;amount&quot;: 10, &quot;unit&quot;: &quot;sat&quot;}&#39; -H &quot;Content-Type: application/json&quot;</code></pre>
+      <pre class="bash"><code>curl -X POST http://localhost:3338/v1/mint/quote/bolt11 -d &#39;{&quot;amount&quot;: 8, &quot;unit&quot;: &quot;sat&quot;, &quot;pubkey&quot;: &quot;0292905560a6a511a13e383ee27e220aeffc85b7a7bc293e6935b1d3678d209812&quot;}&#39; -H &quot;Content-Type: application/json&quot;</code></pre>
       <p>Response:</p>
       <pre class="json"><code>{
-  &quot;quote&quot;: &quot;019e6d5a-2347-7000-8322-05d51d498303&quot;,
-  &quot;request&quot;: &quot;lnbc100n1pj4apw9...&quot;,
-  &quot;amount&quot;: 10,
+  &quot;quote&quot;: &quot;quote-mint-0004&quot;,
+  &quot;request&quot;: &quot;lnbc80n1pj4apw9...&quot;,
+  &quot;amount&quot;: 8,
   &quot;unit&quot;: &quot;sat&quot;,
   &quot;method&quot;: &quot;bolt11&quot;,
   &quot;amount_paid&quot;: 0,
   &quot;amount_issued&quot;: 0,
   &quot;updated_at&quot;: 1701704657,
   &quot;state&quot;: &quot;UNPAID&quot;,
-  &quot;expiry&quot;: 1701704757
+  &quot;expiry&quot;: 1701704757,
+  &quot;pubkey&quot;: &quot;0292905560a6a511a13e383ee27e220aeffc85b7a7bc293e6935b1d3678d209812&quot;
 }</code></pre>
       <p>Check mint quote:</p>
-      <pre class="bash"><code>curl -X GET http://localhost:3338/v1/mint/quote/bolt11/019e6d5a-2347-7000-8322-05d51d498303</code></pre>
-      <p>Minting tokens:</p>
+      <pre class="bash"><code>curl -X GET http://localhost:3338/v1/mint/quote/bolt11/quote-mint-0004</code></pre>
+      <p>Minting 4 sat of the paid quote, 3 sat having been issued
+      already (the <a
+      href="tests/00-tests.md#transaction-transcripts">partial mint
+      vector</a>):</p>
       <pre class="bash"><code>curl -X POST https://mint.host:3338/v1/mint/bolt11 -H &quot;Content-Type: application/json&quot; -d \
 &#39;{
-  &quot;quote&quot;: &quot;019e6d5a-2347-7000-8322-05d51d498303&quot;,
+  &quot;quote&quot;: &quot;quote-mint-0004&quot;,
   &quot;outputs&quot;: [
     {
-      &quot;amount&quot;: 8,
-      &quot;id&quot;: &quot;009a1f293253e41e&quot;,
-      &quot;B_&quot;: &quot;035015e6d7ade60ba8426cefaf1832bbd27257636e44a76b922d78e79b47cb689d&quot;
-    },
-    {
-      &quot;amount&quot;: 2,
-      &quot;id&quot;: &quot;009a1f293253e41e&quot;,
-      &quot;B_&quot;: &quot;0288d7649652d0a83fc9c966c969fb217f15904431e61a44b14999fabc1b5d9ac6&quot;
+      &quot;amount&quot;: 4,
+      &quot;id&quot;: &quot;022546ab0a2dee9f79510f4e20a4e3d9e894a97361047c594902573a7e64f9d701&quot;,
+      &quot;B_&quot;: &quot;b42a0bcc39598db1dca617aeea6bc367f2566636826dc961a54faae15b3b8d10afc1cb0206e70ab3b0e12c2b9478cd55&quot;
     }
-  ]
+  ],
+  &quot;signature&quot;: &quot;c6709751b0d3c14fef333326f4cd9d45c7af327ea4659a7b4637e92d9a82b0f6c25a4bce9e99385f40f39ea6fe26af9ba07bfaf2c378f2f47a1eb2d474a0a7a6&quot;
 }&#39;</code></pre>
       <p>Response:</p>
       <pre class="json"><code>{
   &quot;signatures&quot;: [
     {
-      &quot;id&quot;: &quot;009a1f293253e41e&quot;,
-      &quot;amount&quot;: 2,
-      &quot;C_&quot;: &quot;0224f1c4c564230ad3d96c5033efdc425582397a5a7691d600202732edc6d4b1ec&quot;
-    },
-    {
-      &quot;id&quot;: &quot;009a1f293253e41e&quot;,
-      &quot;amount&quot;: 8,
-      &quot;C_&quot;: &quot;0277d1de806ed177007e5b94a8139343b6382e472c752a74e99949d511f7194f6c&quot;
+      &quot;id&quot;: &quot;022546ab0a2dee9f79510f4e20a4e3d9e894a97361047c594902573a7e64f9d701&quot;,
+      &quot;amount&quot;: 4,
+      &quot;C_&quot;: &quot;98a471f36a34323f96a1b5783bd98829f9fc69687a9c4f6774c23d89b8f0f2c93e8510992c7942e1980746138c90ae26&quot;
     }
   ]
 }</code></pre>

@@ -233,6 +233,9 @@ NUTs</title>
       </ul>
       <p>Fields of type <code>u64</code> are encoded as fixed 8-byte
       big-endian values.</p>
+      <p>A known tag not marked repeatable MUST occur at most once in a
+      TLV sequence, at any nesting level. Decoders MUST reject a
+      repeat.</p>
       <h4 data-number="9.3.2.1" id="nut-26-top-level-tlv-tags">Top-Level
       TLV Tags</h4>
       <table>
@@ -301,10 +304,10 @@ NUTs</title>
       </tr>
       <tr>
       <td>0x08</td>
-      <td>nut10</td>
-      <td>sub-TLV</td>
-      <td>NUT-10 spending conditions (corresponds to <code>nut10</code>
-      in JSON)</td>
+      <td>-</td>
+      <td>-</td>
+      <td>Legacy <code>nut10</code> option, which a request may still
+      carry (<a href="nut-26.html">legacy NUT-26</a>)</td>
       </tr>
       <tr>
       <td>0x09</td>
@@ -319,6 +322,13 @@ NUTs</title>
       <td>sub-TLV</td>
       <td>Supported payment method with optional fee (repeatable,
       corresponds to <code>sm</code> in JSON)</td>
+      </tr>
+      <tr>
+      <td>0x0b</td>
+      <td>nutroot</td>
+      <td>sub-TLV</td>
+      <td>Nutroot locking option (corresponds to <code>nutroot</code> in
+      JSON)</td>
       </tr>
       </tbody>
       </table>
@@ -476,81 +486,6 @@ NUTs</title>
       <p>This allows encoding arbitrary key-value pairs for
       extensibility.</p>
       <h4 data-number="9.3.2.4"
-      id="nut-26-nut-10-sub-tlv-tag-0x08">NUT-10 Sub-TLV (Tag 0x08)</h4>
-      <p>NUT-10 spending conditions are encoded as nested TLV
-      structures:</p>
-      <table>
-      <colgroup>
-      <col style="width: 8%" />
-      <col style="width: 10%" />
-      <col style="width: 12%" />
-      <col style="width: 68%" />
-      </colgroup>
-      <thead>
-      <tr>
-      <th>Sub-Tag</th>
-      <th>Field</th>
-      <th>Type</th>
-      <th>Description</th>
-      </tr>
-      </thead>
-      <tbody>
-      <tr>
-      <td>0x01</td>
-      <td>kind</td>
-      <td>u8</td>
-      <td>Secret kind (0=P2PK, 1=HTLC, etc.)</td>
-      </tr>
-      <tr>
-      <td>0x02</td>
-      <td>data</td>
-      <td>bytes</td>
-      <td>Kind-specific data (UTF-8 encoded)</td>
-      </tr>
-      <tr>
-      <td>0x03</td>
-      <td>tag_tuple</td>
-      <td>sub-sub-TLV</td>
-      <td>Tag tuple (repeatable, uses same encoding as transport
-      tags)</td>
-      </tr>
-      </tbody>
-      </table>
-      <h5 data-number="9.3.2.4.1"
-      id="nut-26-nut-10-kind-enumeration">NUT-10 Kind Enumeration</h5>
-      <p>The following kind values are defined for NUT-10 spending
-      conditions:</p>
-      <table>
-      <colgroup>
-      <col style="width: 12%" />
-      <col style="width: 5%" />
-      <col style="width: 82%" />
-      </colgroup>
-      <thead>
-      <tr>
-      <th>Kind Value</th>
-      <th>Name</th>
-      <th>Description</th>
-      </tr>
-      </thead>
-      <tbody>
-      <tr>
-      <td>0x00</td>
-      <td>P2PK</td>
-      <td>Pay to Public Key - requires signature from specified public
-      key</td>
-      </tr>
-      <tr>
-      <td>0x01</td>
-      <td>HTLC</td>
-      <td>Hash Time Locked Contract - requires preimage of hash</td>
-      </tr>
-      </tbody>
-      </table>
-      <p>Additional kind values may be defined in future NUT
-      specifications. Unknown kind values SHOULD be preserved when
-      re-encoding but MAY be ignored during validation.</p>
-      <h4 data-number="9.3.2.5"
       id="nut-26-supported-method-sub-tlv-tag-0x0a">Supported Method
       Sub-TLV (Tag 0x0a)</h4>
       <p>Each supported method is encoded as a nested TLV structure. The
@@ -590,6 +525,54 @@ NUTs</title>
       </table>
       <p>When the per-method fee applies and how much the payer owes is
       defined in <a href="nut-18.html">NUT-18</a>.</p>
+      <h4 data-number="9.3.2.5"
+      id="nut-26-nutroot-sub-tlv-tag-0x0b">Nutroot Sub-TLV (Tag
+      0x0b)</h4>
+      <p>The <a href="nut-18.html">NUT-18</a> <code>nutroot</code>
+      locking option is encoded as a nested TLV structure:</p>
+      <table>
+      <colgroup>
+      <col style="width: 6%" />
+      <col style="width: 11%" />
+      <col style="width: 4%" />
+      <col style="width: 76%" />
+      </colgroup>
+      <thead>
+      <tr>
+      <th>Sub-Tag</th>
+      <th>Field</th>
+      <th>Type</th>
+      <th>Description</th>
+      </tr>
+      </thead>
+      <tbody>
+      <tr>
+      <td>0x01</td>
+      <td>receiver_key</td>
+      <td>bytes</td>
+      <td>Static receiver key, 33-byte compressed point (corresponds to
+      <code>k</code> in JSON)</td>
+      </tr>
+      <tr>
+      <td>0x02</td>
+      <td>leaf</td>
+      <td>bytes</td>
+      <td>Serialized condition leaf (repeatable, in request order; the
+      <code>l</code> array in JSON)</td>
+      </tr>
+      <tr>
+      <td>0x03</td>
+      <td>blind_key</td>
+      <td>bytes</td>
+      <td>Leaf key tagged blind-me, 33 bytes (repeatable; the
+      <code>b</code> array in JSON)</td>
+      </tr>
+      </tbody>
+      </table>
+      <p><code>receiver_key</code> is required. Keys and leaves are raw
+      bytes, lowercase hex in JSON; a <code>leaf</code> value is exactly
+      a serialized <a href="nut-10.html">NUT-10</a> leaf, and repeated
+      <code>leaf</code> tags keep request order.</p>
       <h3 data-number="9.3.3" id="nut-26-example">Example</h3>
       <p>This is an example payment request expressed as JSON:</p>
       <pre class="json"><code>{

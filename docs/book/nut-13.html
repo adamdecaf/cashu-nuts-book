@@ -210,14 +210,14 @@
       generate the <code>secrets</code> and blinding factors
       <code>r</code> necessary to generate the signatures
       <code>C</code>.</p>
-      <p>The wallet generates a <code>seed</code> derived from a 12-word
-      <a
+      <p>The <code>seed</code> <strong>MUST</strong> be the 64-byte seed
+      that <a
       href="https://github.com/bitcoin/bips/blob/master/bip-0039.mediawiki">BIP39</a>
-      <code>mnemonic</code> seed phrase that the user stores in a secure
-      place. The wallet uses the <code>seed</code> to derive
-      deterministic values for the <code>secret</code> and the blinding
-      factors <code>r</code> for every new ecash token that it
-      generates.</p>
+      derives from a 12-word <code>mnemonic</code> seed phrase, which
+      the user stores in a secure place. The wallet uses the
+      <code>seed</code> to derive deterministic values for the
+      <code>secret</code> and the blinding factors <code>r</code> for
+      every new ecash token that it generates.</p>
       <p>In order to do this, the wallet keeps track of a
       <code>counter_k</code> for each <code>keyset_k</code> it uses. The
       index <code>k</code> indicates that the wallet
@@ -225,266 +225,20 @@
       keyset <code>k</code> it uses. The wallet <strong>MUST</strong>
       keep track of multiple keysets for every mint it interacts
       with.</p>
-      <h5 data-number="6.4.1.0.1"
-      id="nut-13-versioned-secret-derivation">Versioned Secret
-      Derivation</h5>
+      <h4 data-number="6.4.1.1"
+      id="nut-13-choosing-the-derivation">Choosing the derivation</h4>
       <p>The secret derivation method depends on the keyset ID version
       the wallet derives secrets and blinding factors for.</p>
       <ul>
-      <li><strong>Keyset V2</strong> (keyset IDs starting with
-      <code>01</code>): Use <a
-      href="nut-13.html#nut-13-hmac-sha256-derivation">HMAC-SHA256
-      Derivation</a></li>
-      <li><strong>Keyset V1 (deprecated)</strong> (keyset IDs starting
-      with <code>00</code>): Use <a
-      href="nut-13.html#nut-13-legacy-derivation-for-keyset-version-00">BIP32
-      Legacy Derivation</a></li>
+      <li><strong>Keyset V3</strong> (keyset IDs starting with
+      <code>02</code>): Use <a
+      href="nut-13.html#nut-13-v3-keysets-version-byte-02">V3
+      keysets</a></li>
+      <li><strong>Keyset V2 and V1</strong> (keyset IDs starting with
+      <code>01</code> or <code>00</code>): See <a
+      href="nut-13.html">legacy NUT-13</a></li>
       </ul>
-      <h4 data-number="6.4.1.1"
-      id="nut-13-hmac-sha256-derivation">HMAC-SHA256 Derivation</h4>
-      <p>For keysets with version byte <code>01</code>, the wallet uses
-      <code>counter_k</code>, <code>seed</code> and
-      <code>keyset_id</code> as inputs to a Key Derivation Function
-      (KDF) whose output is used to derive <code>secret</code> and
-      <code>r</code>.</p>
-      <p>The HMAC-SHA256 KDF is built as the following:</p>
-      <ol type="1">
-      <li><code>message = b"Cashu_KDF_HMAC_SHA256" || keyset_id_bytes || counter_k_bytes || derivation_type_byte</code>,
-      where:
-      <ul>
-      <li><code>"Cashu_KDF_HMAC_SHA256"</code> is the domain separation
-      or purpose string, encoded to bytes as UTF-8.</li>
-      <li><code>keyset_id_bytes</code> are the raw bytes of
-      <code>keyset_id</code> (hex decoded).</li>
-      <li><code>counter_k_bytes</code> is the counter encoded as an
-      unsigned 64-bit integer in big-endian format.</li>
-      <li><code>derivation_type_byte</code> is exactly 1 byte specifying
-      the type of derivation required:
-      <ul>
-      <li><code>0x00</code> for secrets</li>
-      <li><code>0x01</code> for blinded messages</li>
-      </ul></li>
-      </ul></li>
-      <li><code>hmac_digest = HMAC_SHA256(seed, message)</code>, where
-      <code>HMAC_SHA256</code> is the <a
-      href="https://en.wikipedia.org/wiki/HMAC">hash-based message
-      authentication code</a> using SHA-256 as the hashing
-      algorithm.</li>
-      <li><code>secret = hmac_digest</code> and
-      <code>blinding_factor = hmac_digest % N</code>.</li>
-      </ol>
-      <h5 data-number="6.4.1.1.1" id="nut-13-p2pk-derivation">P2PK
-      Derivation</h5>
-      <p>Wallets are able to generate private keys in a deterministic
-      way to have proofs locked to them.</p>
-      <p>The following BIP32 derivation path for derivation of the key:
-      <code>m/129373'/10'/0'/0'/{counter}</code>:</p>
-      <ul>
-      <li>129373’: Purpose picked for P2PK derivation.</li>
-      <li>10’: Account for generating private keys for usage in
-      P2PK.</li>
-      <li><code>{counter}</code> is an incrementing, non-hardened BIP32
-      child index.</li>
-      </ul>
-      <p>This will allow wallets to swap proofs that are still locked to
-      a public key during a restore process.</p>
-      <h4 data-number="6.4.1.2" id="nut-13-code-examples">Code
-      Examples</h4>
-      <h5 data-number="6.4.1.2.1"
-      id="nut-13-versioned-secret-derivation-1">Versioned Secret
-      Derivation</h5>
-      <p>Below are code examples with keyset version-dependent
-      derivation.</p>
-      <p>Python:</p>
-      <pre class="python"><code>import hmac
-import hashlib
-
-def derive_secret_and_r(seed: bytes, keyset_id: str, counter_k: int):
-    &quot;&quot;&quot;
-    Derive secret and blinding factor using appropriate method based on keyset version
-    &quot;&quot;&quot;
-    # Determine keyset version from first two characters
-    keyset_version = keyset_id[:2]
-
-    if keyset_version == &quot;00&quot;:
-        # Use legacy BIP32 derivation for version 00
-        return derive_secret_and_r_bip32(seed, keyset_id, counter_k)
-    elif keyset_version == &quot;01&quot;:
-        # Use HMAC-SHA256 derivation for version 01
-        return derive_secret_and_r_hmac(seed, keyset_id, counter_k)
-    else:
-        raise ValueError(f&quot;Unsupported keyset version: {keyset_version}&quot;)
-
-def derive_secret_and_r_hmac(seed: bytes, keyset_id: str, counter_k: int):
-    &quot;&quot;&quot;
-    HMAC-SHA256 derivation for keyset version 01
-
-    Semantics:
-      - secret = HMAC-SHA256(seed, msg || 0x00)
-      - r      = OS2IP(HMAC-SHA256(seed, msg || 0x01)) mod N
-      - reject r == 0 (astronomically unlikely)
-    &quot;&quot;&quot;
-    # secp256k1 scalar field (group) order
-    SECP256K1_N = int(
-        &quot;FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141&quot;, 16
-    )
-
-    # Step 1: Create the message
-    message = b&quot;Cashu_KDF_HMAC_SHA256&quot; + bytes.fromhex(keyset_id) + counter_k.to_bytes(8, &#39;big&#39;)
-
-    # Step 2: Compute HMAC-SHA256
-    secret = hmac.new(seed, message + b&quot;\x00&quot;, hashlib.sha256).digest()
-    blinding_factor_digest = hmac.new(seed, message + b&quot;\x01&quot;, hashlib.sha256).digest()
-
-    # Step 3: Interpret digest as integer and reduce mod N
-    x = int.from_bytes(blinding_factor_digest, &quot;big&quot;, signed=False)
-    r = x % SECP256K1_N
-
-    if r == 0:
-        raise RuntimeError(&quot;Derived invalid blinding scalar r == 0&quot;)
-
-    return secret, r
-
-def derive_secret_and_r_bip32(seed: bytes, keyset_id: str, counter_k: int):
-    &quot;&quot;&quot;
-    Legacy BIP32 derivation for keyset version 00
-    &quot;&quot;&quot;
-    # Convert seed to mnemonic and derive master key
-    bip32 = BIP32.from_seed(seed)
-
-    # Calculate keyset_id_int for BIP32 derivation path
-    keyset_id_int = int.from_bytes(bytes.fromhex(keyset_id), &quot;big&quot;) % (2**31 - 1)
-
-    # Derive secret and r using BIP32 paths
-    secret_path = f&quot;m/129372&#39;/0&#39;/{keyset_id_int}&#39;/{counter_k}&#39;/0&quot;
-    r_path = f&quot;m/129372&#39;/0&#39;/{keyset_id_int}&#39;/{counter_k}&#39;/1&quot;
-
-    secret = bip32.get_privkey_from_path(secret_path)
-    r = bip32.get_privkey_from_path(r_path)
-
-    return secret, r</code></pre>
-      <p>TypeScript:</p>
-      <pre class="typescript"><code>import * as crypto from &quot;crypto&quot;;
-// secp256k1 scalar field (group) order
-const SECP256K1_N = BigInt(
-  &quot;0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141&quot;,
-);
-
-function deriveSecretAndR(seed: Buffer, keysetId: string, counterK: number) {
-  // Determine keyset version from first two characters
-  const keysetVersion = keysetId.substring(0, 2);
-
-  if (keysetVersion === &quot;00&quot;) {
-    // Use legacy BIP32 derivation for version 00
-    return deriveSecretAndRBip32(seed, keysetId, counterK);
-  } else if (keysetVersion === &quot;01&quot;) {
-    // Use HMAC-SHA256 derivation for version 01
-    return deriveSecretAndRHmac(seed, keysetId, counterK);
-  } else {
-    throw new Error(`Unsupported keyset version: ${keysetVersion}`);
-  }
-}
-
-function deriveSecretAndRHmac(
-  seed: Buffer,
-  keysetId: string,
-  counterK: number,
-) {
-  // Step 1: Create message
-  const counterBuffer = Buffer.alloc(8);
-  counterBuffer.writeBigUInt64BE(BigInt(counterK));
-  const message = Buffer.concat([
-    Buffer.from(&quot;Cashu_KDF_HMAC_SHA256&quot;),
-    Buffer.from(keysetId, &quot;hex&quot;),
-    counterBuffer,
-  ]);
-
-  const secretDerivation = Buffer.from([0]);
-  const blindingFactorDerivation = Buffer.from([1]);
-
-  // Step 2: Compute HMAC-SHA256
-  const secret = crypto
-    .createHmac(&quot;sha256&quot;, seed)
-    .update(Buffer.concat([message, secretDerivation]))
-    .digest();
-  const blindingFactorDigest = crypto
-    .createHmac(&quot;sha256&quot;, seed)
-    .update(Buffer.concat([message, blindingFactorDerivation]))
-    .digest();
-
-  // Step 3: OS2IP + modulo reduction
-  const x = BigInt(&quot;0x&quot; + blindingFactorDigest.toString(&quot;hex&quot;));
-  const r = x % SECP256K1_N;
-
-  if (r === 0n) {
-    throw new Error(&quot;Derived invalid blinding scalar r == 0&quot;);
-  }
-
-  return { secret, r };
-}
-
-function deriveSecretAndRBip32(
-  seed: Buffer,
-  keysetId: string,
-  counterK: number,
-) {
-  // Legacy BIP32 derivation for version 00
-  // Implementation would use BIP32 library (e.g., bip32, bitcoinjs-lib)
-  // Calculate keyset_id_int for BIP32 derivation path
-  const keysetIdInt = BigInt(`0x${keysetId}`) % BigInt(2 ** 31 - 1);
-
-  // This is pseudocode - actual implementation depends on BIP32 library
-  const secretPath = `m/129372&#39;/0&#39;/${keysetIdInt}&#39;/${counterK}&#39;/0`;
-  const rPath = `m/129372&#39;/0&#39;/${keysetIdInt}&#39;/${counterK}&#39;/1`;
-
-  // const secret = bip32.derivePath(secretPath).privateKey;
-  // const r = bip32.derivePath(rPath).privateKey;
-
-  // Return placeholder for demonstration
-  throw new Error(
-    &quot;BIP32 derivation requires additional library implementation&quot;,
-  );
-}</code></pre>
-      <p><strong>Note:</strong> See the <a href="tests/13-tests.md">test
-      vectors</a>.</p>
-      <h4 data-number="6.4.1.3"
-      id="nut-13-legacy-derivation-for-keyset-version-00">Legacy
-      Derivation (For Keyset Version <code>00</code>)</h4>
-      <blockquote>
-      <p>[!NOTE] This derivation method is used for keysets with version
-      <code>00</code> (legacy keysets). Wallets <strong>MUST</strong>
-      use this method when working with keysets that have IDs starting
-      with <code>00</code>.</p>
-      </blockquote>
-      <p><a href="https://en.bitcoin.it/wiki/BIP_0032">BIP32</a>
-      derivation paths are used. The derivation path depends on the <a
-      href="nut-02.html">keyset ID</a> of <code>keyset_k</code>, and the
-      <code>counter_k</code> of that keyset.</p>
-      <ul>
-      <li>Purpose’ = <code>129372'</code> (UTF-8 for 🥜)</li>
-      <li>Coin type’ = Always <code>0'</code></li>
-      <li>Keyset id’ = Keyset ID represented as an integer
-      (<code>keyset_k_int</code>)</li>
-      <li>Coin counter’ = <code>counter'</code> (this value is
-      incremented)</li>
-      <li><code>secret</code> or <code>r</code> = <code>0</code> or
-      <code>1</code></li>
-      </ul>
-      <p><code>m / 129372' / 0' / keyset_k_int' / counter' / secret||r</code></p>
-      <p>This results in the following derivation paths:</p>
-      <pre><code>secret_derivation_path = `m/129372&#39;/0&#39;/{keyset_k_int}&#39;/{counter_k}&#39;/0`
-r_derivation_path = `m/129372&#39;/0&#39;/{keyset_k_int}&#39;/{counter_k}&#39;/1`</code></pre>
-      <p>Here, <code>{keyset_k_int}</code> and <code>{counter_k}</code>
-      are the only variables that can change. <code>keyset_k_int</code>
-      is an integer representation (see below) of the keyset ID the
-      token is generated with. This means that the derivation path is
-      unique for each keyset. Note that the coin type is always
-      <code>0'</code>, independent of the unit of the ecash.</p>
-      <blockquote>
-      <p>[!NOTE] For examples, see the <a href="tests/13-tests.md">test
-      vectors</a>.</p>
-      </blockquote>
-      <h5 data-number="6.4.1.3.1" id="nut-13-counter">Counter</h5>
+      <h4 data-number="6.4.1.2" id="nut-13-counter">Counter</h4>
       <p>The wallet starts with <code>counter_k := 0</code> upon
       encountering a new keyset and increments it by <code>1</code>
       every time it has successfully minted new ecash with this keyset.
@@ -493,32 +247,257 @@ r_derivation_path = `m/129372&#39;/0&#39;/{keyset_k_int}&#39;/{counter_k}&#39;/1
       <code>counter</code> (and therefore a derivation path) for each
       keyset <code>k</code>. We omit the keyset index <code>k</code> in
       the following of this document.</p>
-      <p>When encountering keysets with different versions, wallets
-      <strong>MUST</strong> use the appropriate derivation method based
-      on the keyset ID version and retain the existing
-      <code>counter_k</code> value for each keyset to ensure consistent
-      restore support across wallet implementations.</p>
-      <h5 data-number="6.4.1.3.2"
-      id="nut-13-keyset-id-to-integer-mapping-deprecated">Keyset ID to
-      Integer Mapping (deprecated)</h5>
-      <blockquote>
-      <p>[!CAUTION] This mapping is deprecated and unsafe to use due to
-      its small keyspace.</p>
-      </blockquote>
-      <p>The integer representation <code>keyset_id_int</code> of a
-      keyset is calculated from its <a href="nut-02.html">hexadecimal
-      ID</a> which has a length of 8 bytes or 16 hex characters. First,
-      we convert the hex string to a big-endian sequence of bytes. This
-      value is then modulo reduced by <code>2^31 - 1</code> to arrive at
-      an integer that is a unique identifier <code>keyset_id_int</code>.
-      Keyset IDs with version prefix <code>01</code>
-      <strong>MUST</strong> be shortened to the first 8 bytes before
-      conversion.</p>
-      <p>Example in Python:</p>
-      <pre class="python"><code>keyset_id_int = int.from_bytes(bytes.fromhex(keyset_id_hex), &quot;big&quot;) % (2**31 - 1)</code></pre>
-      <p>Example in JavaScript:</p>
-      <pre class="javascript"><code>keysetIdInt = BigInt(`0x${keysetIdHex}`) % BigInt(2 ** 31 - 1);</code></pre>
-      <h3 data-number="6.4.2"
+      <h4 data-number="6.4.1.3"
+      id="nut-13-v3-keysets-version-byte-02">V3 keysets (version byte
+      <code>02</code>)</h4>
+      <h5 data-number="6.4.1.3.1" id="nut-13-v3-message">V3 message</h5>
+      <p>The HMAC-SHA256 KDF is built as the following:</p>
+      <pre><code>message_v3 = b&quot;Cashu_KDF_HMAC_SHA256&quot;
+          || u32_BE(len(scope_bytes)) || scope_bytes
+          || u64_BE(counter_k)
+          || derivation_type_byte
+          || u32_BE(attempt)
+          || type_specific_suffix        # empty unless the type defines one</code></pre>
+      <p>For types <code>0x00</code>-<code>0x03</code>,
+      <code>scope_bytes</code> is the 33-byte keyset ID decoded from its
+      full hex form. For type <code>0x04</code>, it is the mint’s
+      33-byte compressed <a href="nut-06.html">NUT-06</a> identity
+      public key decoded from hex. A scope that is not exactly 33 bytes,
+      a short keyset ID included, <strong>MUST</strong> be refused.</p>
+      <table style="width:99%;">
+      <colgroup>
+      <col style="width: 6%" />
+      <col style="width: 43%" />
+      <col style="width: 14%" />
+      <col style="width: 17%" />
+      <col style="width: 11%" />
+      <col style="width: 7%" />
+      </colgroup>
+      <thead>
+      <tr>
+      <th>Type</th>
+      <th>Derives</th>
+      <th>Order</th>
+      <th>Scope</th>
+      <th>Suffix</th>
+      <th>Counter</th>
+      </tr>
+      </thead>
+      <tbody>
+      <tr>
+      <td><code>0x00</code></td>
+      <td>internal private key <code>k</code> (secret
+      <code>K = k*G</code>)</td>
+      <td><code>SECP256K1_N</code></td>
+      <td>keyset id</td>
+      <td>none</td>
+      <td>proof</td>
+      </tr>
+      <tr>
+      <td><code>0x01</code></td>
+      <td>blinding factor <code>r</code></td>
+      <td><code>BLS_FR_ORDER</code></td>
+      <td>keyset id</td>
+      <td>none</td>
+      <td>proof</td>
+      </tr>
+      <tr>
+      <td><code>0x02</code></td>
+      <td>NUMS offset <code>u</code> for a script-only secret</td>
+      <td><code>SECP256K1_N</code></td>
+      <td>keyset id</td>
+      <td>none</td>
+      <td>proof</td>
+      </tr>
+      <tr>
+      <td><code>0x03</code></td>
+      <td>self-owned leaf key at index <code>i</code></td>
+      <td><code>SECP256K1_N</code></td>
+      <td>keyset id</td>
+      <td><code>u32_BE(i)</code></td>
+      <td>proof</td>
+      </tr>
+      <tr>
+      <td><code>0x04</code></td>
+      <td>mint quote lock key</td>
+      <td><code>SECP256K1_N</code></td>
+      <td>mint identity key</td>
+      <td>none</td>
+      <td>quote</td>
+      </tr>
+      </tbody>
+      </table>
+      <p>Types <code>0x00</code>-<code>0x03</code> share the keyset’s
+      proof counter; one counter value defines one proof allocation.
+      Type <code>0x04</code> uses a separate quote counter per mint
+      identity.</p>
+      <p>Type <code>0x04</code> needs the mint to publish its identity
+      key. To recover a quote lock key, derive candidates under the mint
+      identity key the quote was created under and match them against
+      the quote’s <code>pubkey</code>.</p>
+      <p><strong>Adding derivation types</strong> Any future derivation
+      type <strong>MUST</strong> keep the message parseable left to
+      right without knowing its total length: every variable-length
+      field length-framed, including fields in the suffix.</p>
+      <h5 data-number="6.4.1.3.2" id="nut-13-v3-secret-key">V3 secret
+      key</h5>
+      <p>The <code>0x00</code> output is the internal private key
+      <code>k</code>, and the secret is <code>K = k*G</code> (<a
+      href="nut-00.html#nut-00-secret-bytes">NUT-00</a>). It is
+      rejection sampled against <code>SECP256K1_N</code>: for
+      <code>attempt = 0, 1, 2, …</code>, take the first digest in
+      range:</p>
+      <pre><code>message_v3 = &lt;V3 message&gt; with derivation_type_byte 0x00
+k          = HMAC_SHA256(seed, message_v3)    # first digest in range [1, SECP256K1_N - 1]
+secret     = lowercase_hex(K = k*G)           # 33-byte compressed point</code></pre>
+      <p>The <code>u64</code> counter <strong>MUST NOT</strong> be
+      narrowed to 31 bits, and an implementation <strong>MUST</strong>
+      refuse a counter it cannot encode exactly.</p>
+      <h5 data-number="6.4.1.3.3" id="nut-13-v3-blinding-factor">V3
+      blinding factor</h5>
+      <p>The V3 <strong>blinding factor uses rejection sampling</strong>
+      against <a
+      href="nut-00.html#nut-00-pairing-based-bls-blind-signatures"><code>BLS_FR_ORDER</code></a>.</p>
+      <p>For <code>attempt = 0, 1, 2, …</code>, iterate until a valid
+      scalar is produced:</p>
+      <pre><code>message_v3 = &lt;V3 message&gt; with derivation_type_byte 0x01
+hmac_digest = HMAC_SHA256(seed, message_v3)
+x = OS2IP(hmac_digest)
+if x == 0 or x &gt;= BLS_FR_ORDER:
+    continue   # try next attempt
+blinding_factor = hmac_digest        # 32 bytes; equals OS2IP⁻¹(x) since x &lt; 2^256
+break</code></pre>
+      <h5 data-number="6.4.1.3.4" id="nut-13-v3-nums-offset">V3 NUMS
+      offset</h5>
+      <p>A <a href="nut-10.html#nut-10-the-internal-key">NUMS offset</a>
+      <code>u</code> uses <code>derivation_type_byte</code>
+      <code>0x02</code>, rejection sampled against
+      <code>SECP256K1_N</code>. A wallet <strong>MAY</strong> use a
+      fresh random <code>u</code>.</p>
+      <h5 data-number="6.4.1.3.5" id="nut-13-v3-leaf-keys">V3 leaf
+      keys</h5>
+      <p>A wallet’s <strong>own</strong> leaf keys (<a
+      href="nut-10.html#nut-10-condition-leaves">NUT-10</a>) derive from
+      the proof’s counter with <code>derivation_type_byte</code>
+      <code>0x03</code> and an index suffix <code>u32_BE(i)</code>,
+      rejection sampled against <code>SECP256K1_N</code>.</p>
+      <p><code>i</code> counts the wallet’s own leaf keys, at most 255
+      per secret (<a href="nut-28.html">NUT-28</a>). Recover it by
+      deriving <code>i = 0, 1, 2, …</code> and matching the tree’s keys
+      by value.</p>
+      <h3 data-number="6.4.2" id="nut-13-code-examples">Code
+      examples</h3>
+      <h4 data-number="6.4.2.1"
+      id="nut-13-secret-derivation-code">Secret derivation code</h4>
+      <p>Python:</p>
+      <pre class="python"><code>import hmac
+import hashlib
+
+# secp256k1 scalar field (group) order
+SECP256K1_N = int(
+    &quot;FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141&quot;, 16
+)
+# BLS12-381 Fr (G1 group) order; see NUT-00 Pairing-based BLS blind signatures
+BLS_FR_ORDER = 52435875175126190479447740508185965837690552500527637822603658699938581184513
+
+def _base_message_v3(keyset_id: str, counter_k: int) -&gt; bytes:
+    kid = bytes.fromhex(keyset_id)
+    if len(kid) != 33:
+        raise ValueError(&quot;keyset ID must be 33 bytes&quot;)
+    return (b&quot;Cashu_KDF_HMAC_SHA256&quot;
+            + len(kid).to_bytes(4, &#39;big&#39;) + kid          # framed: the one variable-length field
+            + counter_k.to_bytes(8, &#39;big&#39;))
+
+def derive_secret_and_r_hmac_v3(seed: bytes, keyset_id: str, counter_k: int):
+    &quot;&quot;&quot;V3 (BLS12-381) HMAC-SHA256 derivation. Rejection sampling on both branches: secret key against SECP256K1_N, blinding factor against BLS_FR_ORDER.&quot;&quot;&quot;
+    base = _base_message_v3(keyset_id, counter_k)
+    # Secret branch: first digest that is a valid secp256k1 private key.
+    for attempt in range(1 &lt;&lt; 16):
+        msg = base + b&quot;\x00&quot; + attempt.to_bytes(4, &quot;big&quot;)
+        k = int.from_bytes(hmac.new(seed, msg, hashlib.sha256).digest(), &quot;big&quot;)
+        if k == 0 or k &gt;= SECP256K1_N:
+            continue
+        secret = compressed_pubkey_hex(k)  # K = k*G, 33 bytes, lowercase hex
+        break
+    else:
+        raise RuntimeError(&quot;V3 secret key derivation failed&quot;)
+    # Blinding factor: rejection sampling, append u32_BE(attempt) until 0 &lt; x &lt; BLS_FR_ORDER.
+    for attempt in range(1 &lt;&lt; 16):
+        msg = base + b&quot;\x01&quot; + attempt.to_bytes(4, &quot;big&quot;)
+        x = int.from_bytes(hmac.new(seed, msg, hashlib.sha256).digest(), &quot;big&quot;)
+        if x == 0 or x &gt;= BLS_FR_ORDER:
+            continue
+        return secret, x
+    raise RuntimeError(&quot;V3 blinding factor derivation failed&quot;)</code></pre>
+      <p>TypeScript:</p>
+      <pre class="typescript"><code>import * as crypto from &quot;crypto&quot;;
+// secp256k1 scalar field (group) order
+const SECP256K1_N = BigInt(
+  &quot;0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141&quot;,
+);
+// BLS12-381 Fr (G1 group) order; see NUT-00 Pairing-based BLS blind signatures
+const BLS_FR_ORDER = BigInt(
+  &quot;52435875175126190479447740508185965837690552500527637822603658699938581184513&quot;,
+);
+
+function baseMessageV3(keysetId: string, counterK: number): Buffer {
+  const kid = Buffer.from(keysetId, &quot;hex&quot;);
+  if (kid.length !== 33) throw new Error(&quot;keyset ID must be 33 bytes&quot;);
+  if (!Number.isSafeInteger(counterK) || counterK &lt; 0)
+    throw new Error(&quot;counter cannot be encoded exactly&quot;);
+  const kidLen = Buffer.alloc(4);
+  kidLen.writeUInt32BE(kid.length); // framed: the one variable-length field
+  const counterBuf = Buffer.alloc(8);
+  counterBuf.writeBigUInt64BE(BigInt(counterK));
+  return Buffer.concat([
+    Buffer.from(&quot;Cashu_KDF_HMAC_SHA256&quot;),
+    kidLen,
+    kid,
+    counterBuf,
+  ]);
+}
+
+function hmacSha256(seed: Buffer, msg: Buffer): Buffer {
+  return crypto.createHmac(&quot;sha256&quot;, seed).update(msg).digest();
+}
+
+function deriveSecretAndRHmacV3(
+  seed: Buffer,
+  keysetId: string,
+  counterK: number,
+) {
+  const base = baseMessageV3(keysetId, counterK);
+  const attempts = (branch: number) =&gt;
+    function* () {
+      for (let attempt = 0; attempt &lt; 1 &lt;&lt; 16; attempt++) {
+        const attemptBuf = Buffer.alloc(4);
+        attemptBuf.writeUInt32BE(attempt);
+        yield hmacSha256(
+          seed,
+          Buffer.concat([base, Buffer.from([branch]), attemptBuf]),
+        );
+      }
+    };
+  // Secret branch: first digest that is a valid secp256k1 private key.
+  let secret: string | undefined;
+  for (const digest of attempts(0)()) {
+    const k = BigInt(&quot;0x&quot; + digest.toString(&quot;hex&quot;));
+    if (k === 0n || k &gt;= SECP256K1_N) continue;
+    secret = compressedPubkeyHex(k); // K = k*G, 33 bytes, lowercase hex
+    break;
+  }
+  if (!secret) throw new Error(&quot;V3 secret key derivation failed&quot;);
+  // Blinding factor: rejection sampling until 0 &lt; x &lt; BLS_FR_ORDER.
+  for (const digest of attempts(1)()) {
+    const x = BigInt(&quot;0x&quot; + digest.toString(&quot;hex&quot;));
+    if (x === 0n || x &gt;= BLS_FR_ORDER) continue;
+    return { secret, r: x };
+  }
+  throw new Error(&quot;V3 blinding factor derivation failed&quot;);
+}</code></pre>
+      <p><strong>Note:</strong> See the <a href="tests/13-tests.md">test
+      vectors</a>.</p>
+      <h3 data-number="6.4.3"
       id="nut-13-restore-from-seed-phrase">Restore from seed phrase</h3>
       <p>Using deterministic secret derivation, a user’s wallet can
       regenerate the same <code>BlindedMessages</code> in case of loss
@@ -531,16 +510,15 @@ r_derivation_path = `m/129372&#39;/0&#39;/{keyset_k_int}&#39;/{counter_k}&#39;/1
       the mint (TBD).</p>
       <p>The wallet takes the following steps during recovery:</p>
       <ol type="1">
-      <li>Determine the keyset version from the keyset ID</li>
       <li>Generate <code>secret</code> and <code>r</code> from
-      <code>counter</code> and <code>keyset</code> using the appropriate
-      derivation method:
-      <ul>
-      <li>For keyset version <code>00</code>: Use legacy BIP32
-      derivation</li>
-      <li>For keyset version <code>01</code>: Use HMAC-SHA256
-      derivation</li>
-      </ul></li>
+      <code>counter</code> and <code>keyset</code> with the <a
+      href="nut-13.html#nut-13-v3-secret-key">V3 Secret Key</a> branch
+      (the secret is the point <code>K = k*G</code>) and rejection
+      sampling against <a
+      href="nut-00.html#nut-00-pairing-based-bls-blind-signatures"><code>BLS_FR_ORDER</code></a>
+      for <code>r</code> (see <a
+      href="nut-13.html#nut-13-v3-blinding-factor">V3 Blinding
+      Factor</a>)</li>
       <li>Generate <code>BlindedMessage</code> from
       <code>secret</code></li>
       <li>Obtain <code>BlindSignature</code> for <code>secret</code>
@@ -550,21 +528,17 @@ r_derivation_path = `m/129372&#39;/0&#39;/{keyset_k_int}&#39;/{counter_k}&#39;/1
       <li>Restore <code>Proof = (secret, C)</code></li>
       <li>Check if <code>Proof</code> is already spent</li>
       </ol>
-      <h5 data-number="6.4.2.0.1"
+      <h4 data-number="6.4.3.1"
       id="nut-13-generate-blindedmessages">Generate
-      <code>BlindedMessages</code></h5>
+      <code>BlindedMessages</code></h4>
       <p>To generate the <code>BlindedMessages</code>, the wallet starts
       with a <code>counter := 0</code> and, for each increment of the
       <code>counter</code>, generates a <code>secret</code> and
-      <code>r</code> using the appropriate derivation method based on
-      the keyset version.</p>
-      <p><strong>For keyset version <code>00</code>
-      (legacy):</strong></p>
-      <pre class="python"><code>secret = bip32.get_privkey_from_path(secret_derivation_path).hex()
-r = self.bip32.get_privkey_from_path(r_derivation_path)</code></pre>
-      <p><strong>For keyset version <code>01</code>
-      (HMAC-SHA256):</strong></p>
-      <pre class="python"><code>secret, r = derive_secret_and_r_hmac(seed, keyset_id, counter)</code></pre>
+      <code>r</code>:</p>
+      <pre class="python"><code>secret, r = derive_secret_and_r_hmac_v3(seed, keyset_id, counter)</code></pre>
+      <p>Restoring the <code>secret</code> also restores its key
+      <code>k</code>. <a href="nut-00.html#nut-00-spend-info">Spend
+      info</a> needs its own backup.</p>
       <blockquote>
       <p>[!NOTE] For examples, see the <a href="tests/13-tests.md">test
       vectors</a>.</p>
@@ -580,15 +554,15 @@ r = self.bip32.get_privkey_from_path(r_derivation_path)</code></pre>
       <code>BlindedMessages</code> from the mint using the <a
       href="nut-09.html">NUT-09</a> restore endpoint or by downloading
       the entire mint’s database.</p>
-      <h5 data-number="6.4.2.0.2" id="nut-13-generate-proofs">Generate
-      <code>Proofs</code></h5>
+      <h4 data-number="6.4.3.2" id="nut-13-generate-proofs">Generate
+      <code>Proofs</code></h4>
       <p>Using the restored <code>BlindSignatures</code> and the
       <code>r</code> generated in the previous step, the wallet can <a
       href="nut-00.html">unblind</a> the signature to <code>C</code>.
       The triple <code>(secret, C, amount)</code> is a restored
       <code>Proof</code>.</p>
-      <h5 data-number="6.4.2.0.3" id="nut-13-check-proofs-states">Check
-      <code>Proofs</code> states</h5>
+      <h4 data-number="6.4.3.3" id="nut-13-check-proofs-states">Check
+      <code>Proofs</code> states</h4>
       <p>If the wallet used the restore endpoint <a
       href="nut-09.html">NUT-09</a> for regenerating the
       <code>Proofs</code>, it additionally needs to check for the
@@ -596,7 +570,7 @@ r = self.bip32.get_privkey_from_path(r_derivation_path)</code></pre>
       href="nut-07.html">NUT-07</a>. The wallet deletes all
       <code>Proofs</code> which are already spent and keeps the unspent
       ones in its database.</p>
-      <h4 data-number="6.4.2.1" id="nut-13-restoring-batches">Restoring
+      <h4 data-number="6.4.3.4" id="nut-13-restoring-batches">Restoring
       batches</h4>
       <p>Usually, the user won’t remember the last state of
       <code>counter</code> when starting the recovery process.
@@ -606,8 +580,6 @@ r = self.bip32.get_privkey_from_path(r_derivation_path)</code></pre>
       <p>The following approach is recommended:</p>
       <ul>
       <li>Set <code>counter = 0</code></li>
-      <li>Select key derivation function: legacy for <code>00</code> and
-      HMAC-SHA256 for <code>01</code> keysets</li>
       <li>Restore <code>Proofs</code> in batches of 100, and increment
       <code>counter</code></li>
       <li>Repeat restore until three consecutive batches are returned

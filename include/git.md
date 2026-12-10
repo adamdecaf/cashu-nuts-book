@@ -3,12 +3,15 @@
 This book was built from the following commit of [cashubtc/nuts](https://github.com/cashubtc/nuts). If something here disagrees with upstream, upstream wins.
 
 ```
-commit 47aa60c952e1c398bc34fe55f491c4cffa007d01
-Merge: 641c1d8 ae3912b
-Author: tsk <tsk@thesimplekid.com>
-Date:   Mon Nov 30 18:39:13 2026 +0000
+commit be719fba0d1d687a9dbe64e4ef8d56774b04f899
+Author: Rob Woodgate <robwoodgate@users.noreply.github.com>
+Date:   Wed Dec 9 14:45:11 2026 +0000
 
-    Merge pull request #497 from bonyohana/nut18-null-payload
+    NUT-10: script-path signatures in leaf key order (#503)
     
-    NUT-18: read a null payload id/memo as omitted
+    * NUT-10: script-path signatures in leaf key order
+    
+    A script-path witness lists at most one signature per listed key, in
+    the order of the leaf's keys, and every entry has to verify. The
+    verifier gets the signature check as its own step.
 ```

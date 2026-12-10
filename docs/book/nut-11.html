@@ -188,6 +188,11 @@
       </nav>
       <h2 data-number="7.2" id="nut-11">NUT-11: Pay to Public Key
       (P2PK)</h2>
+      <blockquote>
+      <p>Applies to <a href="nut-02.html#nut-02-keyset-id-v3">pre-v3
+      keysets</a>. On v3 keysets this ground is covered by <a
+      href="nut-10.html">NUT-10</a>.</p>
+      </blockquote>
       <p><code>optional</code></p>
       <p><code>depends on: NUT-10, NUT-08</code></p>
       <p><code>extended by: NUT-28</code></p>
@@ -293,23 +298,23 @@
       <p>Spending condition tags are:</p>
       <ul>
       <li><code>sigflag: &lt;str_enum[SIG_FLAG]&gt;</code> sets the <a
-      href="nut-11.html#nut-11-signature-flag">signature flag</a></li>
+      href="#signature-flag">signature flag</a></li>
       <li><code>pubkeys: &lt;hex_str&gt;</code> are additional public
       keys (together with the one in the <code>data</code> field of the
       secret) that can provide signatures (<em>allows multiple
       entries</em>)</li>
       <li><code>n_sigs: &lt;int&gt;</code> specifies the minimum number
-      of <a href="nut-11.html#nut-11-locktime-multisig">Locktime
-      Multisig</a> public keys providing valid signatures</li>
+      of <a href="#locktime-multisig">Locktime Multisig</a> public keys
+      providing valid signatures</li>
       <li><code>locktime: &lt;int&gt;</code> is the Unix timestamp of
       when the lock expires</li>
       <li><code>refund: &lt;hex_str&gt;</code> are additional public
       keys that can provide signatures after <code>locktime</code>
       (<em>allows multiple entries</em>)</li>
       <li><code>n_sigs_refund: &lt;int&gt;</code> specifies the minimum
-      number of <a href="nut-11.html#nut-11-refund-multisig">Refund
-      Multisig</a> public keys providing valid signatures after
-      <code>locktime</code> expires</li>
+      number of <a href="#refund-multisig">Refund Multisig</a> public
+      keys providing valid signatures after <code>locktime</code>
+      expires</li>
       </ul>
       <p>If a spending condition tag appears more than once, or has no
       value (“key only”), the P2PK secret is malformed and the Proof
@@ -355,8 +360,7 @@
       <p><code>SIG_INPUTS</code> means that each <code>Proof</code>
       (input) requires its own signature. The signature is provided in
       the <code>Proof.witness</code> field of each input separately. The
-      format of the <a
-      href="nut-11.html#nut-11-witness-format">witness</a> was defined
+      format of the <a href="#witness-format">witness</a> was defined
       earlier on.</p>
       <h5 data-number="7.2.4.1.1" id="nut-11-signed-inputs">Signed
       inputs</h5>
@@ -408,8 +412,7 @@
       (outputs, see <a href="nut-00.html">NUT-00</a>) to a single
       message string in the order they appear in the transaction. This
       concatenated string is then hashed and signed (see <a
-      href="nut-11.html#nut-11-signature-scheme">Signature
-      scheme</a>).</p>
+      href="#signature-scheme">Signature scheme</a>).</p>
       <p>If a swap transaction has <code>n</code> inputs and
       <code>m</code> outputs, the message to sign becomes:</p>
       <pre><code>msg = secret_0 || C_0 || ... || secret_n || C_n || amount_0 || B_0 || ... || amount_m || B_m</code></pre>
@@ -439,29 +442,25 @@
       Lock</h4>
       <p>If the <code>locktime</code> tag is not present, or is not a
       valid unix time, the lock is considered “permanent”.</p>
-      <p><a href="nut-11.html#nut-11-locktime-multisig">Locktime
-      Multisig</a> conditions apply if the <code>pubkeys</code> tag is
-      present, <a href="nut-11.html#nut-11-basic-case">Basic Case</a>
-      conditions if not.</p>
+      <p><a href="#locktime-multisig">Locktime Multisig</a> conditions
+      apply if the <code>pubkeys</code> tag is present, <a
+      href="#basic-case">Basic Case</a> conditions if not.</p>
       <h4 data-number="7.2.5.2" id="nut-11-active-lock">Active Lock</h4>
       <p>If the <code>locktime</code> tag is a valid unix time and the
       mint’s local clock is less than or equal to <code>locktime</code>
       (<code>now &lt;= locktime</code>), the lock is “active”.</p>
-      <p><a href="nut-11.html#nut-11-locktime-multisig">Locktime
-      Multisig</a> conditions apply if the <code>pubkeys</code> tag is
-      present, <a href="nut-11.html#nut-11-basic-case">Basic Case</a>
-      conditions if not.</p>
+      <p><a href="#locktime-multisig">Locktime Multisig</a> conditions
+      apply if the <code>pubkeys</code> tag is present, <a
+      href="#basic-case">Basic Case</a> conditions if not.</p>
       <h4 data-number="7.2.5.3" id="nut-11-expired-lock">Expired
       Lock</h4>
       <p>If the <code>locktime</code> tag is a valid unix time and the
       mint’s local clock is greater than <code>locktime</code>
       (<code>now &gt; locktime</code>), the lock has “expired”.</p>
-      <p>Both <a href="nut-11.html#nut-11-locktime-multisig">Locktime
-      Multisig</a> and <a
-      href="nut-11.html#nut-11-refund-multisig">Refund Multisig</a>
-      conditions apply if the <code>refund</code> tag is present,
-      otherwise the proof is considered unlocked and spendable without a
-      witness signature.</p>
+      <p>Both <a href="#locktime-multisig">Locktime Multisig</a> and <a
+      href="#refund-multisig">Refund Multisig</a> conditions apply if
+      the <code>refund</code> tag is present, otherwise the proof is
+      considered unlocked and spendable without a witness signature.</p>
       <blockquote>
       <p>[!NOTE] A <code>Proof</code> is considered spendable by anyone
       if it only requires a <code>secret</code> and a valid unblinded
@@ -480,11 +479,10 @@
       </blockquote>
       <h4 data-number="7.2.6.1" id="nut-11-locktime-multisig">Locktime
       MultiSig</h4>
-      <p>Locktime Multisig extends the <a
-      href="nut-11.html#nut-11-basic-case">Basic Case</a> by allowing
-      proofs to be locked to multiple public keys. The additional
-      locking public keys are stored in the <code>pubkeys</code>
-      tag.</p>
+      <p>Locktime Multisig extends the <a href="#basic-case">Basic
+      Case</a> by allowing proofs to be locked to multiple public keys.
+      The additional locking public keys are stored in the
+      <code>pubkeys</code> tag.</p>
       <p>If the <code>pubkeys</code> tag is present, the
       <code>Proof</code> is spendable only if a valid signature is given
       by <strong>at least ONE</strong> of the public keys contained in
@@ -516,9 +514,9 @@
       <code>locktime</code> has expired. These public keys are stored in
       the <code>refund</code> tag, and can include keys previously
       listed in <code>data</code> or <code>pubkeys</code>.</p>
-      <p><a href="nut-11.html#nut-11-locktime-multisig">Locktime
-      Multisig</a> conditions continue to apply, and the proof can
-      continue to be spent according to Locktime Multisig rules.</p>
+      <p><a href="#locktime-multisig">Locktime Multisig</a> conditions
+      continue to apply, and the proof can continue to be spent
+      according to Locktime Multisig rules.</p>
       <p><strong>In addition</strong>, the <code>Proof</code> can be
       spent if a valid signature is given by <strong>at least
       ONE</strong> of the public keys contained in the
@@ -588,9 +586,9 @@
       href="https://learnmeabitcoin.com/technical/public-key#public-key-format">compressed
       Secp256k1 public key format</a>.</p>
       <p>Each key <strong>MUST</strong> appear at most
-      <strong>ONCE</strong> per <a
-      href="nut-11.html#nut-11-multisig">multi-signature</a> pathway.
-      The same key <strong>MAY</strong> appear in both pathways.</p>
+      <strong>ONCE</strong> per <a href="#multisig">multi-signature</a>
+      pathway. The same key <strong>MAY</strong> appear in both
+      pathways.</p>
       <p>Keys are compared using their lowercase x-coordinate
       (<code>02</code> or <code>03</code> y-parity prefix ignored).</p>
       <p>Example: the following keys are considered equivalent because

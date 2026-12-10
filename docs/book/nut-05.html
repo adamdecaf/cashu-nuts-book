@@ -437,13 +437,35 @@ Content-Type: application/json
   &quot;expiry&quot;: 1701704757,
   &quot;payment_preimage&quot;: &quot;c5a1ae1f639e1f4a3872e81500fd028bece7bedc1152f740cba5c3417b748c1b&quot;
 }</code></pre>
-      <h3 data-number="5.3.4" id="nut-05-custom-payment-methods">Custom
+      <h3 data-number="5.3.4"
+      id="nut-05-nutroot-transactions-v3-keysets">Nutroot transactions
+      (v3 keysets)</h3>
+      <p>A melt is a <a
+      href="nut-00.html#nut-00-the-transaction-transcript">transaction</a>
+      whose output section is the melt quote plus any <a
+      href="nut-08.html">NUT-08</a> blank change outputs. See the <a
+      href="tests/00-tests.md#transaction-transcripts">test
+      vectors</a>.</p>
+      <p>Inputs sign per the <a
+      href="nut-00.html#nut-00-the-signing-rule">signing rule</a>. A
+      transaction containing a melt quote inherits melt’s pending and
+      settlement handling.</p>
+      <blockquote>
+      <p>[!CAUTION]</p>
+      <p>A pending melt publishes its witnesses (<a
+      href="nut-07.html">NUT-07</a>), and a melt that fails returns its
+      proofs to <code>UNSPENT</code>. A wallet <strong>SHOULD</strong>
+      swap a proof it spends through a <code>hashlock</code> leaf (<a
+      href="nut-10.html">NUT-10</a>) before melting, so that only a
+      completed spend reveals the preimage.</p>
+      </blockquote>
+      <h3 data-number="5.3.5" id="nut-05-custom-payment-methods">Custom
       Payment Methods</h3>
       <p>Payment methods not specified in a dedicated NUT can be
       supported as custom payment methods. See <a
       href="nut-04.html">NUT-04</a> for the custom method identifier
       definition and general conventions.</p>
-      <h4 data-number="5.3.4.1" id="nut-05-melt-quote">Melt Quote</h4>
+      <h4 data-number="5.3.5.1" id="nut-05-melt-quote">Melt Quote</h4>
       <p>For a custom <code>{method}</code>, the wallet sends a request
       following the common melt quote request format (see <a
       href="nut-05.html#nut-05-general-flow">General Flow</a>). The
@@ -456,7 +478,7 @@ Content-Type: application/json
       (<code>"UNPAID"</code>, <code>"PENDING"</code>,
       <code>"PAID"</code>). Method-specific fields are defined by the
       method-specific NUT.</p>
-      <h3 data-number="5.3.5"
+      <h3 data-number="5.3.6"
       id="nut-05-adding-new-payment-methods">Adding New Payment
       Methods</h3>
       <p>To add a new payment method (e.g., BOLT12), implement the
@@ -470,7 +492,7 @@ Content-Type: application/json
       <li>Document any method-specific fields or behaviors that differ
       from the general flow</li>
       </ol>
-      <h3 data-number="5.3.6" id="nut-05-settings">Settings</h3>
+      <h3 data-number="5.3.7" id="nut-05-settings">Settings</h3>
       <p>The mint’s settings for this NUT indicate the supported
       method-unit pairs for melting. They are part of the info response
       of the mint (<a href="nut-06.html">NUT-06</a>):</p>

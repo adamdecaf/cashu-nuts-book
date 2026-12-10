@@ -190,14 +190,17 @@
       <p>This book was built from the following commit of <a
       href="https://github.com/cashubtc/nuts">cashubtc/nuts</a>. If
       something here disagrees with upstream, upstream wins.</p>
-      <pre><code>commit 47aa60c952e1c398bc34fe55f491c4cffa007d01
-Merge: 641c1d8 ae3912b
-Author: tsk &lt;tsk@thesimplekid.com&gt;
-Date:   Mon Nov 30 18:39:13 2026 +0000
+      <pre><code>commit be719fba0d1d687a9dbe64e4ef8d56774b04f899
+Author: Rob Woodgate &lt;robwoodgate@users.noreply.github.com&gt;
+Date:   Wed Dec 9 14:45:11 2026 +0000
 
-    Merge pull request #497 from bonyohana/nut18-null-payload
+    NUT-10: script-path signatures in leaf key order (#503)
     
-    NUT-18: read a null payload id/memo as omitted</code></pre>
+    * NUT-10: script-path signatures in leaf key order
+    
+    A script-path witness lists at most one signature per listed key, in
+    the order of the leaf&#39;s keys, and every entry has to verify. The
+    verifier gets the signature check as its own step.</code></pre>
       <nav class="pager pager-bottom" aria-label="Nearby sections">
         <a class="pager-prev" href="how-to-read-this-book.html" rel="prev">How to read this book</a>
         <a class="pager-next" href="core-protocol.html" rel="next">Core protocol</a>

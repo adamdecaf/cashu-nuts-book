@@ -189,7 +189,6 @@
       <h2 data-number="8.3" id="nut-24">NUT-24: HTTP 402 Payment
       Required</h2>
       <p><code>optional</code></p>
-      <p><code>uses: NUT-12</code></p>
       <p><code>depends on: NUT-18, NUT-26</code></p>
       <hr />
       <p>This NUT describes how Cashu tokens can be used with HTTP 402
@@ -207,7 +206,7 @@
     &quot;a&quot;: int,
     &quot;u&quot;: str,
     &quot;m&quot;: Array[str],
-    &quot;nut10&quot;: NUT10Option &lt;optional&gt;
+    &quot;nutroot&quot;: NutrootOption &lt;optional&gt;
 }</code></pre>
       <ul>
       <li><code>a</code>: The amount required in the specified unit</li>
@@ -215,9 +214,14 @@
       “api”)</li>
       <li><code>m</code>: Array of mint URLs that the server accepts
       tokens from</li>
-      <li><code>nut10</code>: The required <a
-      href="nut-10.html">NUT-10</a> locking condition</li>
+      <li><code>nutroot</code>: The required <a
+      href="nut-18.html#nut-18-nutroot-locking-v3-keysets">nutroot
+      locking condition</a></li>
       </ul>
+      <p>A request MAY also carry the legacy <a
+      href="nut-18.html"><code>nut10</code> option</a>; <a
+      href="nut-18.html">NUT-18</a>’s rule for a request carrying both
+      applies.</p>
       <p>Note: there is no transport field since we expect an in-band
       payment.</p>
       <h3 data-number="8.3.2" id="nut-24-client-payment">Client

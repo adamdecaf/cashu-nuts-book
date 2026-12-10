@@ -192,7 +192,7 @@
       <hr />
       <p>This document outlines the exchange of the public keys of the
       mint <code>Bob</code> with the wallet user <code>Alice</code>.
-      <code>Alice</code> uses the keys to unblind <code>Bob</code>’s
+      <code>Alice</code> uses the keys to verify <code>Bob</code>’s
       blind signatures (see <a href="nut-00.html">NUT-00</a>).</p>
       <h3 data-number="4.2.1" id="nut-01-description">Description</h3>
       <p>Wallet user <code>Alice</code> receives public keys from mint
@@ -264,10 +264,15 @@
       for each <code>&lt;amount_i&gt;</code> of the amounts the mint
       <code>Bob</code> supports and the corresponding public key
       <code>&lt;mint_pubkey_i&gt;</code>, that is <code>K_i</code> (see
-      <a href="nut-00.html">NUT-00</a>). The mint <strong>MUST</strong>
-      use the <a
-      href="https://learnmeabitcoin.com/technical/public-key#public-key-format">compressed
-      Secp256k1 public key format</a> to represent its public keys.</p>
+      <a href="nut-00.html">NUT-00</a>). The public key serialization is
+      determined by the keyset’s version byte (see <a
+      href="nut-02.html">NUT-02</a>): for keysets with version byte
+      <code>02</code>, the mint <strong>MUST</strong> use the compressed
+      BLS12-381 G2 public key format (96 bytes / 192 hex characters);
+      see <a
+      href="nut-00.html#nut-00-pairing-based-bls-blind-signatures">Pairing-based
+      BLS blind signatures</a>. Pre-v3 keysets keep the <a
+      href="nut-01.html">compressed secp256k1 format</a>.</p>
       <h3 data-number="4.2.4" id="nut-01-example">Example</h3>
       <p>Request of <code>Alice</code>:</p>
       <pre class="http"><code>GET https://mint.host:3338/v1/keys</code></pre>
@@ -298,37 +303,36 @@
       <pre class="json"><code>{
   &quot;keysets&quot;: [
     {
-      &quot;id&quot;: &quot;009a1f293253e41e&quot;,
+      &quot;id&quot;: &quot;022546ab0a2dee9f79510f4e20a4e3d9e894a97361047c594902573a7e64f9d701&quot;,
       &quot;unit&quot;: &quot;sat&quot;,
       &quot;active&quot;: true,
-      &quot;input_fee_ppk&quot;: 100,
-      &quot;final_expiry&quot;: 1896187313,
+      &quot;input_fee_ppk&quot;: 0,
+      &quot;final_expiry&quot;: null,
       &quot;keys&quot;: {
-          &quot;1&quot;: &quot;02194603ffa36356f4a56b7df9371fc3192472351453ec7398b8da8117e7c3e104&quot;,
-          &quot;2&quot;: &quot;03b0f36d6d47ce14df8a7be9137712c42bcdd960b19dd02f1d4a9703b1f31d7513&quot;,
-          &quot;4&quot;: &quot;0366be6e026e42852498efb82014ca91e89da2e7a5bd3761bdad699fa2aec9fe09&quot;,
-          &quot;8&quot;: &quot;0253de5237f189606f29d8a690ea719f74d65f617bb1cb6fbea34f2bc4f930016d&quot;,
-          ...
+        &quot;1&quot;: &quot;8d0273f6bf31ed37c3b8d68083ec3d8e20b5f2cc170fa24b9b5be35b34ed013f9a921f1cad1644d4bdb14674247234c8049cd1dbb2d2c3581e54c088135fef36505a6823d61b859437bfc79b617030dc8b40e32bad1fa85b9c0f368af6d38d3c&quot;,
+        &quot;2&quot;: &quot;8bf78a97086750eb166986ed8e428ca1d23ae3bbf8b2ee67451d7dd84445311e8bc8ab558b0bc008199f577195fc39b7152110e866f1a6e8c5348f6e005dbd93de671b7d0fbfa04d6614bcdd27a3cb2a70f0deacb3608ba95226268481a0be7c&quot;,
+        &quot;4&quot;: &quot;8c60dae92451206390e30b5daa7151d63624dee496753c87dd54eadc92dc9602081fae02a1a53bac97e984a571923a5d0a29e38da2d42fd4712052800c7c8dd6e94fd9f506e946068aaac799d60b94c2d7515769ffdd32ea95d3910330ec47de&quot;,
+        &quot;8&quot;: &quot;a55dafcdf339360f74e3fd32296d062d5e36db3c2570e13a889b38502c0ff71864b19e324bc9c661c29b07c9cc378b5919c1656979648d7c3ef4bd6501fcc96490a34e47fe25afc8b14d60f1c3772138acaf8a0a5e4f940f57206eba74fdc973&quot;
       }
     }
   ]
 }</code></pre>
       <p>Note that for a keyset in an ISO 4217 currency, the key amounts
-      represent values in the Minor Unit of that currency (keys
-      truncated and comments added for clarity):</p>
+      represent values in the Minor Unit of that currency (comments
+      added for clarity):</p>
       <pre class="json"><code>{
   &quot;keysets&quot;: [
     {
-      &quot;id&quot;: &quot;00a2f293253e41f9&quot;,
+      &quot;id&quot;: &lt;keyset_id_hex_str&gt;,
       &quot;unit&quot;: &quot;usd&quot;,
       &quot;active&quot;: true,
       &quot;input_fee_ppk&quot;: 100,
-      &quot;final_expiry&quot;: 1896187313,
+      &quot;final_expiry&quot;: 2000000000,
       &quot;keys&quot;: {
-          &quot;1&quot;: &quot;0229...e101&quot;, // 1 cent (0.01 USD)
-          &quot;2&quot;: &quot;03c0...7512&quot;, // 2 cents (0.02 USD)
-          &quot;4&quot;: &quot;0376...fe00&quot;, // 4 cents (0.04 USD)
-          &quot;8&quot;: &quot;0263...016e&quot;, // 8 cents (0.08 USD)
+          &quot;1&quot;: &lt;public_key_str&gt;, // 1 cent (0.01 USD)
+          &quot;2&quot;: &lt;public_key_str&gt;, // 2 cents (0.02 USD)
+          &quot;4&quot;: &lt;public_key_str&gt;, // 4 cents (0.04 USD)
+          &quot;8&quot;: &lt;public_key_str&gt;, // 8 cents (0.08 USD)
           ...
       }
     }

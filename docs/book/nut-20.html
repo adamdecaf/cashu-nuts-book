@@ -188,19 +188,13 @@
       </nav>
       <h2 data-number="5.6" id="nut-20">NUT-20: Signature on Mint
       Quote</h2>
-      <p><code>optional</code></p>
+      <p><code>mandatory</code></p>
       <p><code>depends on: NUT-04</code></p>
       <hr />
       <p>This NUT defines signature-based authentication for mint quote
       redemption. When requesting a mint quote, clients provide a public
       key. The mint will then require a valid signature from the
       corresponding secret key to process the mint operation.</p>
-      <blockquote>
-      <p>[!CAUTION]</p>
-      <p><a href="nut-04.html">NUT-04</a> mint quotes without a public
-      key can be minted by anyone who knows the mint quote id without
-      providing a signature.</p>
-      </blockquote>
       <h3 data-number="5.6.1" id="nut-20-mint-quote">Mint quote</h3>
       <p>To request a mint quote, the wallet of <code>Alice</code> makes
       a <code>POST /v1/mint/quote/{method}</code> request where
@@ -214,7 +208,7 @@
   &quot;amount&quot;: &lt;int&gt;,
   &quot;unit&quot;: &lt;str_enum[&quot;sat&quot;]&gt;,
   &quot;description&quot;: &lt;str|null&gt;, // Optional
-  &quot;pubkey&quot;: &lt;str|null&gt; // Optional &lt;-- New
+  &quot;pubkey&quot;: &lt;str&gt;
 }</code></pre>
       <p>with the requested <code>amount</code>, <code>unit</code>, and
       <code>description</code> according to <a
@@ -256,6 +250,9 @@
       from the private key as the quote <code>pubkey</code>. This allows
       a wallet to restore the private key needed to sign for unpaid or
       paid NUT-20 locked mint quotes during a recovery process.</p>
+      <p>A wallet <strong>MAY</strong> instead derive quote lock keys
+      per <a href="nut-13.html#nut-13-v3-message">NUT-13</a>
+      (<code>derivation_type_byte</code> <code>0x04</code>).</p>
       <p>The mint <code>Bob</code> then responds with a
       <code>PostMintQuoteBolt11Response</code>:</p>
       <pre class="json"><code>{
@@ -269,72 +266,12 @@
   &quot;updated_at&quot;: &lt;int&gt;,
   &quot;state&quot;: &lt;str_enum[STATE]&gt;, // Deprecated, optional
   &quot;expiry&quot;: &lt;int|null&gt;,
-  &quot;pubkey&quot;: &lt;str|null&gt; // Optional &lt;-- New
+  &quot;pubkey&quot;: &lt;str&gt;
 }</code></pre>
-      <p>The response is the same as the <code>bolt11</code> mint quote
-      response in <a href="nut-23.html">NUT-23</a> except for
-      <code>pubkey</code> which has been provided by the wallet in the
-      previous request.</p>
-      <h3 data-number="5.6.2" id="nut-20-example">Example</h3>
-      <p>Request of <code>Alice</code> with curl:</p>
-      <pre class="bash"><code>curl -X POST http://localhost:3338/v1/mint/quote/bolt11 -d &#39;{&quot;amount&quot;: 10, &quot;unit&quot;: &quot;sat&quot;, &quot;pubkey&quot;: &quot;03d56ce4e446a85bbdaa547b4ec2b073d40ff802831352b8272b7dd7a4de5a7cac&quot;}&#39; -H &quot;Content-Type: application/json&quot;</code></pre>
-      <p>Response of <code>Bob</code>:</p>
-      <pre class="json"><code>{
-  &quot;quote&quot;: &quot;9d745270-1405-46de-b5c5-e2762b4f5e00&quot;,
-  &quot;request&quot;: &quot;lnbc100n1pj4apw9...&quot;,
-  &quot;amount&quot;: 10,
-  &quot;unit&quot;: &quot;sat&quot;,
-  &quot;method&quot;: &quot;bolt11&quot;,
-  &quot;amount_paid&quot;: 0,
-  &quot;amount_issued&quot;: 0,
-  &quot;updated_at&quot;: 1701704657,
-  &quot;state&quot;: &quot;UNPAID&quot;,
-  &quot;expiry&quot;: 1701704757,
-  &quot;pubkey&quot;: &quot;03d56ce4e446a85bbdaa547b4ec2b073d40ff802831352b8272b7dd7a4de5a7cac&quot;
-}</code></pre>
-      <h3 data-number="5.6.3"
-      id="nut-20-signing-the-mint-request">Signing the mint request</h3>
-      <h4 data-number="5.6.3.1" id="nut-20-message-aggregation">Message
-      aggregation</h4>
-      <p>To authenticate a mint request, the signer commits to the quote
-      ID and all <code>BlindedMessages</code> (the outputs, see <a
-      href="nut-00.html">NUT-00</a>) of the
-      <code>PostMintBolt11Request</code>, in the order they appear in
-      the request. The message is built over raw bytes:</p>
-      <pre><code>msg_to_sign = b&quot;Cashu_MintQuoteSig_v1&quot;
-              || len32(quote) || quote
-              || for each output i (in request order):
-                   len32(amount_i) || amount_i
-                   || len32(B_i)   || B_i</code></pre>
-      <p>Where:</p>
-      <ul>
-      <li><code>b"Cashu_MintQuoteSig_v1"</code> is the domain-separation
-      tag as raw ASCII bytes, not length-prefixed.</li>
-      <li><code>||</code> denotes byte concatenation and
-      <code>len32(x)</code> is the 32-bit (4-byte) big-endian length of
-      the byte array <code>x</code> in bytes.</li>
-      <li><code>quote</code> is the UTF-8 quote id from the
-      <code>PostMintQuoteBolt11Response</code>.</li>
-      <li><code>amount_i</code> is the output amount as canonical
-      minimal big-endian bytes (e.g. <code>0</code> → empty byte array,
-      <code>1</code> → <code>0x01</code>, <code>256</code> →
-      <code>0x0100</code>); thus <code>len32(amount_i)</code> is its
-      length in bytes as a 32-bit integer (e.g. <code>0</code> for
-      amount <code>0</code>, <code>1</code> for amount <code>1</code>,
-      <code>2</code> for amount <code>256</code>).</li>
-      <li><code>B_i</code> is the raw byte representation of the blinded
-      message (e.g. 33-byte compressed secp256k1 or 48-byte BLS12-381
-      point), decoded from the request’s hex string.</li>
-      </ul>
-      <h4 data-number="5.6.3.2" id="nut-20-signature-scheme">Signature
-      scheme</h4>
-      <p>To mint a quote where a public key was provided, the wallet
-      includes a signature on <code>msg_to_sign</code> in the
-      <code>PostMintBolt11Request</code>. We use a <a
-      href="https://github.com/bitcoin/bips/blob/master/bip-0340.mediawiki">BIP340</a>
-      Schnorr signature on the SHA-256 hash of the message to sign as
-      defined above.</p>
-      <h3 data-number="5.6.4" id="nut-20-minting-tokens">Minting
+      <p>The response is the <code>bolt11</code> mint quote response of
+      <a href="nut-23.html">NUT-23</a>; <code>pubkey</code> is the key
+      the wallet provided in the request.</p>
+      <h3 data-number="5.6.2" id="nut-20-minting-tokens">Minting
       tokens</h3>
       <p>After requesting a mint quote and paying the request, the
       wallet proceeds with minting new tokens by calling the
@@ -347,59 +284,29 @@
       <pre class="json"><code>{
   &quot;quote&quot;: &lt;str&gt;,
   &quot;outputs&quot;: &lt;Array[BlindedMessage]&gt;,
-  &quot;signature&quot;: &lt;str|null&gt; &lt;-- New
+  &quot;signature&quot;: &lt;str&gt;
 }</code></pre>
       <p>with the <code>quote</code> being the quote ID from the
       previous step and <code>outputs</code> being
       <code>BlindedMessages</code> as in <a
       href="nut-04.html">NUT-04</a>.</p>
-      <p><code>signature</code> is the signature on the
-      <code>msg_to_sign</code> as defined above.</p>
+      <p><code>signature</code> is the quote’s <a
+      href="nut-00.html#nut-00-witnesses">witness</a> over its input
+      digest, serialized or as a bare key-path signature (<a
+      href="nut-04.html#nut-04-nutroot-transactions-v3-keysets">NUT-04</a>).
+      A mint request with only pre-v3 outputs follows <a
+      href="nut-20.html">legacy NUT-20</a>, its NUT-06 setting
+      included.</p>
       <p>The mint responds with a <code>PostMintBolt11Response</code> as
       in <a href="nut-04.html">NUT-04</a> if all validations are
-      successful.</p>
-      <h3 data-number="5.6.5" id="nut-20-example-1">Example</h3>
-      <p>Request of <code>Alice</code> with curl:</p>
-      <pre class="bash"><code>curl -X POST https://mint.host:3338/v1/mint/bolt11 -H &quot;Content-Type: application/json&quot; -d \
-&#39;{
-  &quot;quote&quot;: &quot;9d745270-1405-46de-b5c5-e2762b4f5e00&quot;,
-  &quot;outputs&quot;: [
-    {
-      &quot;amount&quot;: 8,
-      &quot;id&quot;: &quot;009a1f293253e41e&quot;,
-      &quot;B_&quot;: &quot;035015e6d7ade60ba8426cefaf1832bbd27257636e44a76b922d78e79b47cb689d&quot;
-    },
-    {
-      &quot;amount&quot;: 2,
-      &quot;id&quot;: &quot;009a1f293253e41e&quot;,
-      &quot;B_&quot;: &quot;0288d7649652d0a83fc9c966c969fb217f15904431e61a44b14999fabc1b5d9ac6&quot;
-    }
-  ],
-  &quot;signature&quot;: &quot;d9be080b33179387e504bb6991ea41ae0dd715e28b01ce9f63d57198a095bccc776874914288e6989e97ac9d255ac667c205fa8d90a211184b417b4ffdd24092&quot;
-}&#39;</code></pre>
-      <p>Response of <code>Bob</code>:</p>
-      <pre class="json"><code>{
-  &quot;signatures&quot;: [
-    {
-      &quot;id&quot;: &quot;009a1f293253e41e&quot;,
-      &quot;amount&quot;: 2,
-      &quot;C_&quot;: &quot;0224f1c4c564230ad3d96c5033efdc425582397a5a7691d600202732edc6d4b1ec&quot;
-    },
-    {
-      &quot;id&quot;: &quot;009a1f293253e41e&quot;,
-      &quot;amount&quot;: 8,
-      &quot;C_&quot;: &quot;0277d1de806ed177007e5b94a8139343b6382e472c752a74e99949d511f7194f6c&quot;
-    }
-  ]
-}</code></pre>
-      <h3 data-number="5.6.6" id="nut-20-errors">Errors</h3>
-      <p>If the wallet user <code>Alice</code> does not include a
-      signature on the <code>PostMintBolt11Request</code> but did
-      include a <code>pubkey</code> in the
-      <code>PostMintQuoteBolt11Request</code> then <code>Bob</code>
-      <strong>MUST</strong> respond with an error. <code>Alice</code>
-      <strong>CAN</strong> repeat the request with a valid
-      signature.</p>
+      successful. A full <code>bolt11</code> quote and mint request
+      example is in <a href="nut-23.html#nut-23-example">NUT-23</a>.</p>
+      <h3 data-number="5.6.3" id="nut-20-errors">Errors</h3>
+      <p>If the wallet user <code>Alice</code> does not include a valid
+      signature on the <code>PostMintBolt11Request</code> for a locked
+      quote then <code>Bob</code> <strong>MUST</strong> respond with an
+      error. <code>Alice</code> <strong>CAN</strong> repeat the request
+      with a valid signature.</p>
       <p>See <a href="nut-errors.html">Error Codes</a>:</p>
       <ul>
       <li><code>20008</code>: Mint quote with <code>pubkey</code> but no
@@ -407,16 +314,6 @@
       <li><code>20009</code>: Mint quote requires <code>pubkey</code>
       but none given or invalid <code>pubkey</code>.</li>
       </ul>
-      <h3 data-number="5.6.7" id="nut-20-settings">Settings</h3>
-      <p>The settings for this NUT indicate the support for requiring a
-      signature before minting. They are part of the info response of
-      the mint (<a href="nut-06.html">NUT-06</a>) which in this case
-      reads</p>
-      <pre class="json"><code>{
-  &quot;20&quot;: {
-    &quot;supported&quot;: &lt;bool&gt;
-  }
-}</code></pre>
       <nav class="pager pager-bottom" aria-label="Nearby sections">
         <a class="pager-prev" href="nut-15.html" rel="prev">NUT-15: Partial multi-path payments</a>
         <a class="pager-next" href="nut-29.html" rel="next">NUT-29: Batched Minting</a>

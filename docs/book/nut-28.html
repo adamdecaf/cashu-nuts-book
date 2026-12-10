@@ -189,19 +189,19 @@
       <h2 data-number="7.4" id="nut-28">NUT-28: Pay-to-Blinded-Key
       (P2BK)</h2>
       <p><code>optional</code></p>
-      <p><code>depends on: NUT-11</code></p>
+      <p><code>depends on: NUT-10</code></p>
       <hr />
       <h3 data-number="7.4.1" id="nut-28-summary">Summary</h3>
-      <p>This NUT describes Pay-to-Blinded-Key (P2BK), which extends the
-      <a href="nut-11.html">NUT-11</a> (P2PK) spending conditions. By
-      implication, it also extends <a href="nut-14.html">NUT-14</a>
-      (HTLC).</p>
-      <p>P2BK preserves privacy by blinding each NUT-11 receiver pubkey
+      <p>This NUT describes Pay-to-Blinded-Key (P2BK), which blinds the
+      keys inside <a
+      href="nut-10.html#nut-10-nutroot-secrets-v3-keysets">NUT-10
+      nutroot secrets</a>.</p>
+      <p>P2BK preserves privacy by blinding each receiver pubkey
       <code>P</code> with an ECDH-derived scalar <code>rᵢ</code>. Both
       sides can deterministically derive the same <code>rᵢ</code> from
       their own keys, but a third party cannot. This improves user
-      privacy by preventing the mint from linking multiple P2PK spends
-      by the same party.</p>
+      privacy by preventing the mint from linking multiple spends by the
+      same party.</p>
       <h3 data-number="7.4.2" id="nut-28-ecdh-shared-secret-zx">ECDH
       Shared Secret (Zx)</h3>
       <p>Elliptic-curve Diffie–Hellman (ECDH) allows two parties to
@@ -216,22 +216,19 @@
       (<code>P</code>).</p>
       <p>The receiver calculates the same shared secret <code>Zx</code>
       using their private key (<code>p</code>) and the ephemeral public
-      key (<code>E</code>), which is supplied by the sender in the <a
-      href="nut-28.html#nut-28-proof-object-extension">proof
-      metadata</a>.</p>
+      key (<code>E</code>), which is supplied by the sender in the
+      proof’s <a href="nut-00.html#nut-00-spend-info">spend
+      info</a>.</p>
       <p>The shared secret <code>Zx</code> is then used to derive the
       blinded public keys.</p>
       <h3 data-number="7.4.3"
       id="nut-28-deriving-blinded-public-keys">Deriving Blinded Public
       Keys</h3>
-      <p>Per NUT-11, there are up to 11 locking ‘slots’ in the order:
-      <code>[data, ...pubkeys, ...refund]</code>.</p>
-      <p>Slot 0 is the <code>data</code> tag. Slots 1-10 can be any
-      combination of <code>pubkeys</code> and <code>refund</code>
-      keys.</p>
-      <p>Each public key in the NUT-11 proof is permanently blinded
-      using a deterministic blinding scalar (<code>rᵢ</code>), where
-      <code>i</code> is the <em>slot index</em>.</p>
+      <p>A key chosen for blinding is permanently blinded using a
+      deterministic blinding scalar (<code>rᵢ</code>), where
+      <code>i</code> is its <em>slot index</em> in the <a
+      href="nut-28.html#nut-28-nutroot-secrets-v3-keysets">slot
+      map</a>.</p>
       <p>The blinding scalar for each slot is calculated as:</p>
       <pre><code>rᵢ = SHA-256( DOMAIN_SEPARATOR || Zx || i_byte)</code></pre>
       <p>Where:</p>
@@ -241,7 +238,7 @@
       <li><code>Zx</code> is the ECDH shared secret (<code>eP</code> for
       sender, <code>pE</code> for receiver).</li>
       <li><code>i_byte</code> is the single unsigned byte representation
-      of <code>i</code>: (<code>0x00</code> to <code>0x0A</code>)</li>
+      of <code>i</code></li>
       <li><code>||</code> denotes concatenation</li>
       </ul>
       <p>If <code>rᵢ</code> is not in the range
@@ -291,32 +288,11 @@
       The sender <strong>MUST add an ‘02’ prefix</strong> to BIP-340
       x-only pubkeys (eg Nostr).</p>
       </blockquote>
-      <h3 data-number="7.4.4" id="nut-28-proof-object-extension">Proof
-      Object Extension</h3>
-      <p>Each proof adds a single new metadata field:</p>
-      <pre class="jsonc"><code>{
-  &quot;amount&quot;: int,
-  &quot;id&quot;: hex_str,
-  &quot;secret&quot;: str,          // still [&quot;P2PK&quot;, {...}]
-  &quot;C&quot;: hex_str,
-  &quot;p2pk_e&quot;: hex_str       // NEW: 33-byte SEC1 compressed ephemeral public key E
-}</code></pre>
-      <ul>
-      <li><code>p2pk_e</code> contains the sender’s ephemeral pubkey
-      (<code>E</code>) used for blinding</li>
-      <li>All pubkeys inside the <code>"P2PK"</code> secret are the
-      blinded forms <code>P'</code></li>
-      <li>The mint sees standard P2PK data and remains unaware of the
-      blinding</li>
-      <li>For Token V4 encoding, the <code>p2pk_e</code> field is named
-      <code>pe</code>, and <code>E</code> is encoded as a 33 byte CBOR
-      bstr</li>
-      </ul>
-      <h3 data-number="7.4.5" id="nut-28-deriving-private-keys">Deriving
+      <h3 data-number="7.4.4" id="nut-28-deriving-private-keys">Deriving
       Private Keys</h3>
-      <p>With P2BK, the NUT-11 public locking keys are permanently
-      blinded. The mint sees only the blinded public keys, and expects
-      signatures from the corresponding private key.</p>
+      <p>With P2BK, the public locking keys are permanently blinded. The
+      mint sees only the blinded public keys, and expects signatures
+      from the corresponding private key.</p>
       <p>The receiver must therefore derive the correct blinded private
       key (<code>k</code>). Because BIP-340 lifts public keys to even-Y
       parity, there are two possible derivation paths:</p>
@@ -344,80 +320,53 @@
       <code>parity(P) == parity(pG)</code>, otherwise use negated
       derivation</li>
       </ol>
-      <h3 data-number="7.4.6" id="nut-28-sender-workflow">Sender
-      Workflow</h3>
-      <ol type="1">
-      <li>Generate a fresh random scalar <code>e</code> and compute
-      <code>E = eG</code></li>
-      <li>For <strong>each receiver key</strong> <code>P</code>,
-      compute:<br />
-
-      <ol type="a">
-      <li>Unique shared secret for this key:
-      <code>Zx = x(eP)</code><br />
-      </li>
-      <li>Slot index <code>i</code> in
-      <code>[data, ...pubkeys, ...refund]</code><br />
-      </li>
-      <li>Blinding scalar:
-      <code>rᵢ = SHA-256(b"Cashu_P2BK_v1" || Zx || i_byte)</code><br />
-      </li>
-      <li>Blinded Public Key: <code>P' = P + rᵢG</code></li>
-      </ol></li>
-      <li>Build the canonical P2PK secret with the blinded
-      <code>P'</code> keys in their slots.</li>
-      <li>Interact with the mint normally; the mint never learns
-      <code>P</code> or <code>rᵢ</code></li>
-      <li>Include <code>p2pk_e = E</code> in the final proof</li>
-      </ol>
-      <blockquote>
-      <p>[!IMPORTANT] Use a fresh ephemeral keypair (<code>e</code> /
-      <code>E</code>) for each new output, so that every proof has
-      unique blinded keys and a unique <code>E</code> in the
-      <code>Proof.p2pk_e</code> field.</p>
-      <p>In the case of <code>SIG_ALL</code>, the <strong>SAME</strong>
-      ephemeral keypair <strong>MUST</strong> be used for all outputs,
-      as all <code>SIG_ALL</code> proof secrets must have IDENTICAL
-      <code>data</code> and <code>tags</code> fields.</p>
-      </blockquote>
-      <h3 data-number="7.4.7" id="nut-28-receiver-workflow">Receiver
-      Workflow</h3>
-      <ol type="1">
-      <li>Read <code>E</code> from <code>proof.p2pk_e</code> and the key
-      slot order index <code>i</code> from
-      <code>[data, ...pubkeys, ...refund]</code></li>
-      <li>Calculate your unique shared secret:
-      <code>Zx = x(pE)</code></li>
-      <li>For each slot <code>i</code>, compute:<br />
-
-      <ol type="a">
-      <li>Blinding scalar:
-      <code>rᵢ = SHA-256(b"Cashu_P2BK_v1" || Zx || i_byte)</code><br />
-      </li>
-      <li>Compute <code>Rᵢ = rᵢG</code><br />
-      </li>
-      <li>Unblind <code>P = P' − Rᵢ</code><br />
-      </li>
-      <li>Verify <code>x(P) == x(pG)</code>. If it does not match, this
-      <code>P'</code> is not for this private key, skip it.<br />
-      </li>
-      <li>Derive the secret key using:</li>
-      </ol>
+      <h3 data-number="7.4.5"
+      id="nut-28-nutroot-secrets-v3-keysets">Nutroot secrets (v3
+      keysets)</h3>
+      <p>The derivation above applies to the keys inside <a
+      href="nut-10.html#nut-10-nutroot-secrets-v3-keysets">NUT-10
+      nutroot secrets</a> as follows; P2BK on a pre-v3 secret follows <a
+      href="nut-28.html">legacy NUT-28</a>.</p>
       <ul>
-      <li>standard derivation if
-      <code>parity(P) == parity(pG)</code></li>
-      <li>negative derivation otherwise</li>
-      </ul></li>
-      <li>Remove the <code>p2pk_e</code> field from the proof</li>
-      <li>Sign with the derived private keys and spend as an ordinary
-      P2PK proof</li>
-      </ol>
-      <blockquote>
-      <p>[!NOTE] Each receiver can only calculate their OWN shared
-      secret (<code>pE</code>), because a shared secret requires either
-      the receiver’s private key (<code>pE</code>) or the sender’s
-      ephemeral private key (<code>eP</code>).</p>
-      </blockquote>
+      <li><strong>The slot map.</strong> Slot <code>0</code> is always
+      the internal key <code>K</code>, which for a bare output is the
+      secret itself. Slots <code>1..</code> are the entries of
+      <code>keys</code> fields, walking the spend-info tree list in
+      transmitted order, keys within each leaf in order.</li>
+      <li><strong>Slot <code>0</code> is always blinded</strong>, except
+      a <a href="nut-10.html#nut-10-the-internal-key">NUMS</a> internal
+      key, which takes its per-proof uniqueness from the offset
+      <code>u</code>. Slot indices are unchanged either way.</li>
+      <li><strong>Receivers match by value</strong> (<a
+      href="nut-10.html#nut-10-receive-time-verification">NUT-10</a>):
+      derive the candidate keys (<code>p + rᵢ</code> and
+      <code>-p + rᵢ</code> per <a
+      href="nut-28.html#nut-28-deriving-private-keys">Deriving Private
+      Keys</a>) for slot <code>0</code> and each slot in
+      <code>1..N</code> (<code>N</code> = number of enumerated keys),
+      taking whichever reproduces <code>K</code> or a key in the
+      tree.</li>
+      <li><strong>At most 256 enumerated slots per secret</strong>,
+      exactly the one index byte: slot <code>0</code> plus at most 255
+      leaf keys. An index that does not fit the byte
+      <strong>MUST</strong> be refused.</li>
+      <li><strong>Each output MUST use a fresh ephemeral</strong>,
+      including <a
+      href="nut-10.html#nut-10-receive-time-verification">receiver-keyed</a>
+      quote locks. A NUMS output with no blind-me keys carries no
+      ephemeral (<a
+      href="nut-18.html#nut-18-nutroot-locking-v3-keysets">NUT-18</a>).</li>
+      <li><strong>Whether a leaf key is blinded is its owner’s
+      choice</strong>, carried on the key’s delivery channel (eg a
+      payment request’s <code>b</code> set, <a
+      href="nut-18.html#nut-18-nutroot-locking-v3-keysets">NUT-18</a>).
+      Slots count every enumerated key either way.</li>
+      <li><strong>The ephemeral travels in spend info</strong>:
+      <code>E</code> is <a href="nut-00.html#nut-00-spend-info">spend
+      info field</a>.</li>
+      </ul>
+      <p>See the <a href="tests/28-tests.md">test vectors</a> for a
+      worked slot derivation and value match.</p>
       <nav class="pager pager-bottom" aria-label="Nearby sections">
         <a class="pager-prev" href="nut-14.html" rel="prev">NUT-14: Hashed Timelock Contracts (HTLCs)</a>
         <a class="pager-next" href="lightning-and-other-payment-methods.html" rel="next">Lightning and other payment methods</a>

@@ -27,7 +27,7 @@ Chapters, not NUT numbers:
 7. Realtime and authentication — WebSockets, clear and blind auth
 8. Nostr integration — mint backup
 
-NUTs 00–06 are mandatory for wallets and mints. Later chapters are optional.
+NUTs 00–06 and NUT-20 are mandatory for wallets and mints. Later chapters are optional. NUT-11, NUT-12, and NUT-14 are included in their legacy form, which pre-v3 keysets still use.
 
 ## Other books
 

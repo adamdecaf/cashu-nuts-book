@@ -27,14 +27,14 @@ inputs=(
     include/03-proofs-restore.md
     nuts/07.md # Token state check
     nuts/09.md # Signature restore
-    nuts/12.md # DLEQ proofs
+    nuts/legacy/12.md # DLEQ proofs --- legacy (pre-v3 keysets)
     nuts/13.md # Deterministic secrets
     nuts/19.md # Cached Responses
 
     include/04-spending-conditions.md
     nuts/10.md # Spending conditions
-    nuts/11.md # Pay-To-Pubkey (P2PK)
-    nuts/14.md # Hashed Timelock Contracts (HTLCs)
+    nuts/legacy/11.md # Pay-To-Pubkey (P2PK) --- legacy (pre-v3 keysets)
+    nuts/legacy/14.md # Hashed Timelock Contracts (HTLCs) --- legacy (pre-v3 keysets)
     nuts/28.md # Pay to Blinded Key (P2BK)
 
     include/05-payments.md

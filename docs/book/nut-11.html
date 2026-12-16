@@ -418,8 +418,8 @@
       <pre><code>msg = secret_0 || C_0 || ... || secret_n || C_n || amount_0 || B_0 || ... || amount_m || B_m</code></pre>
       <p>Here, <code>||</code> denotes string concatenation. The
       <code>C</code> of each input and <code>B_</code> of each output
-      are <strong>hex strings</strong> and <code>amount</code> is a
-      UTF-8-encoded string.</p>
+      are <strong>lowercase hex strings</strong> and <code>amount</code>
+      is a UTF-8-encoded string.</p>
       <h6 data-number="7.2.4.2.1.2"
       id="nut-11-aggregation-for-melt">Aggregation for
       <code>melt</code></h6>
@@ -432,8 +432,8 @@
       <pre><code>msg = secret_0 || C_0 || ... || secret_n || C_n || amount_0 || B_0 || ... || amount_m || B_m || quote_id</code></pre>
       <p>Here, <code>||</code> denotes string concatenation. The
       <code>C</code> of each input and <code>B_</code> of each output
-      are <strong>hex strings</strong> and <code>amount</code> is a
-      UTF-8-encoded string.</p>
+      are <strong>lowercase hex strings</strong> and <code>amount</code>
+      is a UTF-8-encoded string.</p>
       <h3 data-number="7.2.5" id="nut-11-locktime-tag">Locktime Tag</h3>
       <p>The <code>locktime</code> tag signals which set of locking
       rules the mint should apply. There are three possible states the

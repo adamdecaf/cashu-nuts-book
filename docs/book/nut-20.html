@@ -242,6 +242,14 @@
       <li><code>{counter}</code> is an incrementing, non-hardened BIP32
       child index.</li>
       </ul>
+      <blockquote>
+      <p>[!CAUTION]</p>
+      <p><code>{counter}</code> is a non-hardened index: the extended
+      public key (XPUB) at <code>m/129373'/20'/0'/0'</code> and any one
+      quote locking private key together reveal every quote locking
+      private key. A wallet that shares that XPUB <strong>MUST</strong>
+      keep every quote locking private key to itself.</p>
+      </blockquote>
       <p>The wallet <strong>SHOULD</strong> use a new counter value for
       each mint quote request. The NUT-20 quote locking counter is
       independent from NUT-13 keyset counters and other wallet
